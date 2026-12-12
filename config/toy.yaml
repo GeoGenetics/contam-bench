@@ -1,0 +1,21 @@
+# Toy run: synthetic data from tests/data, finishes in seconds.
+#   snakemake -s workflow/Snakefile --configfile config/toy.yaml -c 2
+outdir: results_toy
+eukaryote_panel: config/toy_eukaryote_panel.tsv
+contaminants: config/toy_contaminants.tsv
+
+spikein:
+  fractions: [0, 0.05, 0.2]
+  seeds: [1, 2]
+  median_len: 5000
+  sigma: 0.8
+  min_len: 1000
+
+methods:
+  marker_scan:
+    hmms: tests/data/toy_markers.hmm
+    markers_table: tests/data/toy_markers_table.tsv
+    recommendation: [keep]
+    min_contig_len: 1000
+    min_markers: 1
+    threads: 1

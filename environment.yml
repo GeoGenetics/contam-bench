@@ -1,0 +1,13 @@
+# Conda environment for Dandy (untested; installation verified with pip only).
+#   conda env create -f environment.yml && conda activate contam-bench
+name: contam-bench
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python>=3.10
+  - pip
+  - snakemake>=8
+  - pytest
+  - pip:
+      - -e .

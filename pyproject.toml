@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "contam-filter"
+dynamic = ["version"]
+description = "Lightweight filters for bacterial contamination in eukaryotic genome assemblies"
+requires-python = ">=3.10"
+dependencies = ["pyrodigal>=3", "pyhmmer>=0.10"]
+
+[project.optional-dependencies]
+dev = ["pytest", "snakemake>=8"]
+
+[project.scripts]
+contam-filter = "contam_filter.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "contam_filter.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

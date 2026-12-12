@@ -1,0 +1,6 @@
+marker_id	gene	protein	recommendation
+TOY00001	toy1	toy marker 1	keep
+TOY00002	toy2	toy marker 2	keep
+TOY00003	toy3	toy marker 3	keep
+TOY00004	toy4	toy marker 4	keep
+TOY00005	toy5	toy marker 5	drop
