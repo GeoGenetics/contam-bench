@@ -1,0 +1,2 @@
+genome_id	fasta	assembly_report
+toy_eukaryote	tests/data/toy_eukaryote.fa	tests/data/toy_eukaryote_assembly_report.txt

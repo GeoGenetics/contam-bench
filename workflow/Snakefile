@@ -1,0 +1,47 @@
+"""contam-bench: build test assemblies with known bacterial contamination,
+run detection methods on them and score the results.
+
+Run from the repository root, e.g.
+    snakemake -s workflow/Snakefile --configfile config/toy.yaml -c 2
+"""
+
+import csv
+from pathlib import Path
+
+
+def read_table(path):
+    with open(path) as fh:
+        return {r["genome_id"]: r for r in csv.DictReader(fh, delimiter="\t")}
+
+
+OUTDIR = Path(config["outdir"])
+EUKARYOTES = read_table(config["eukaryote_panel"])
+CONTAMINANTS = read_table(config["contaminants"])
+SPIKE = config["spikein"]
+METHODS = [m for m, opts in config["methods"].items() if opts.get("enabled", True)]
+
+TESTSETS = [
+    f"{euk}__f{frac}__s{seed}"
+    for euk in EUKARYOTES
+    for frac in SPIKE["fractions"]
+    for seed in SPIKE["seeds"]
+]
+
+wildcard_constraints:
+    euk="[^/_]+(_[^/_]+)*",
+    frac="[0-9.]+",
+    seed="[0-9]+",
+
+
+def eukaryote_of(testset):
+    return testset.split("__")[0]
+
+
+include: "rules/testsets.smk"
+include: "rules/methods/marker_scan.smk"
+include: "rules/evaluate.smk"
+
+
+rule all:
+    input:
+        OUTDIR / "evaluation" / "summary.tsv",

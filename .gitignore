@@ -1,0 +1,12 @@
+# workflow outputs and caches
+results*/
+.snakemake/
+# Python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+# large marker libraries are built locally, not committed
+resources/markers/*.hmm
+resources/markers/*.HMM

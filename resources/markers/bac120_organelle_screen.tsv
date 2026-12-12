@@ -1,0 +1,121 @@
+marker_id	gene	protein	functional_group	organelle_encoded	eukaryotic_nuclear_homolog	recommendation	note
+TIGR00084	ruvA	Holliday junction DNA helicase RuvA	DNA recombination	no	none expected	keep	Bacteria-specific branch migration complex
+TIGR00086	smpB	SsrA-binding protein SmpB	trans-translation	no (tmRNA only in a few organelles)	none expected	keep	Partner of tmRNA; trans-translation is essentially bacterial
+TIGR00088	trmD	tRNA m1G37 methyltransferase TrmD	tRNA modification	no	none expected (eukaryotes use unrelated Trm5)	keep	Classic example of non-homologous replacement in eukaryotes
+TIGR00194	uvrC	excinuclease ABC subunit C	DNA repair	no	none expected	keep	UvrABC excision repair is bacterial; eukaryotes use NER (XP proteins)
+TIGR00362	dnaA	chromosomal replication initiator DnaA	DNA replication	no	none expected (eukaryotes use ORC)	keep	Best single bacterial marker
+TIGR00580	mfd	transcription-repair coupling factor Mfd	DNA repair	no	none expected	keep	Eukaryotic CSB is a different SNF2 protein
+TIGR00615	recR	recombination protein RecR	DNA recombination	no	none expected	keep	RecFOR pathway is bacterial
+TIGR00631	uvrB	excinuclease ABC subunit B	DNA repair	no	none expected	keep	See uvrC
+TIGR00635	ruvB	Holliday junction DNA helicase RuvB	DNA recombination	no	distant (RUVBL1/2)	keep	RUVBL proteins are only distantly related; verify cutoff
+TIGR00663	dnaN	DNA polymerase III beta sliding clamp	DNA replication	no	none expected (PCNA has no sequence similarity)	keep	Bacterial replisome
+TIGR01128	holA	DNA polymerase III delta subunit	DNA replication	no	none expected	keep	Bacterial clamp loader
+TIGR02397	dnaX	DNA polymerase III gamma/tau subunit	DNA replication	no	distant (RFC clamp loader)	keep	RFC subunits are distant AAA+ relatives; verify cutoff
+PF02576	rimP	ribosome maturation factor RimP	ribosome biogenesis	no	unknown	check	Possible plastid-targeted homologs in plants; verify
+TIGR00006	rsmH	16S rRNA m4C1402 methyltransferase RsmH	rRNA modification	no	some lineages	check	Organelle-targeted homologs likely in some eukaryotes; verify
+TIGR00054	rseP	RIP metalloprotease RseP	envelope stress	no	plants (chloroplast S2P, e.g. AraSP)	check	Site-2 protease homologs in chloroplasts
+TIGR00065	ftsZ	cell division protein FtsZ	cell division	possible (rare algal plastids)	plants/algae and some protists (organelle division)	check	Nuclear FtsZ drives plastid division; exclude in plant/algal genomes
+TIGR00082	rbfA	ribosome-binding factor A	ribosome biogenesis	no	plants (plastid RBFA)	check	Plastid-targeted homolog in plants
+TIGR00083	ribF	riboflavin kinase / FAD synthetase RibF	cofactor metabolism	no	plants (plastid RibF-like)	check	Eukaryotes otherwise use separate RFK/FMNAT enzymes
+TIGR00095	rsmD	16S rRNA m2G966 methyltransferase RsmD	rRNA modification	no	unknown	check	Verify against eukaryotic panel
+TIGR00115	tig	trigger factor	chaperone	no	plants (plastid TIG)	check	Plastid trigger factor in plants/algae
+TIGR00138	rsmG	16S rRNA m7G527 methyltransferase RsmG	rRNA modification	no	unknown	check	Verify against eukaryotic panel
+TIGR00186	trmH	tRNA/rRNA methyltransferase TrmH group 3	RNA modification	no	some lineages (SpoU family)	check	SpoU-family methyltransferases are widespread
+TIGR00250	yqgF	Holliday junction resolvase-like YqgF/RuvC	RNA processing	no	unknown	check	RNase H-like fold; verify
+TIGR00416	radA	DNA repair protein RadA/Sms	DNA recombination	no	plants (organellar RADA)	check	Plant RADA acts in organelle DNA repair
+TIGR00445	mraY	phospho-MurNAc-pentapeptide transferase MraY	peptidoglycan synthesis	no	mosses, glaucophytes, some streptophyte algae	check	Nuclear peptidoglycan genes for plastid walls; DPAGT1 is a distant relative
+TIGR00634	recN	DNA repair protein RecN	DNA recombination	no	distant SMC-family homologs	check	SMC/Rad50 relatives should fall below trusted cutoff; verify
+TIGR00643	recG	ATP-dependent DNA helicase RecG	DNA recombination	no	plants (organellar RECG1)	check	Plant organelle DNA maintenance
+TIGR00810	secG	preprotein translocase SecG	protein secretion	possible (some algal plastids)	unknown	check	Verify against organelle proteomes
+TIGR00922	nusG	transcription antitermination protein NusG	transcription	no	distant (SPT5)	check	Spt5 shares the NGN/KOW domains; verify cutoff
+TIGR01059	gyrB	DNA gyrase subunit B	DNA topology	no	plants, apicomplexans (organelle-targeted)	check	Nuclear gyrase genes in plant genomes; exclude for plants
+TIGR01063	gyrA	DNA gyrase subunit A	DNA topology	no	plants, apicomplexans (organelle-targeted)	check	See gyrB
+TIGR01082	murC	UDP-N-acetylmuramate-L-alanine ligase	peptidoglycan synthesis	no	mosses, glaucophytes, some streptophyte algae	check	See mraY
+TIGR01087	murD	UDP-N-acetylmuramoyl-L-alanine-D-glutamate ligase	peptidoglycan synthesis	no	mosses, glaucophytes, some streptophyte algae	check	See mraY
+TIGR01391	dnaG	DNA primase DnaG	DNA replication	no	distant (Twinkle primase domain in plants/protists)	check	Eukaryotic replication uses Pol alpha-primase; verify organellar Twinkle
+TIGR01394	typA	GTP-binding protein TypA/BipA	translation	no	plants (plastid TypA)	check	Plastid-targeted homolog in plants
+TIGR01510	coaD	phosphopantetheine adenylyltransferase	cofactor metabolism	no	unknown (COASY has a related domain)	check	Verify cutoff against eukaryotic COASY
+TIGR01951	nusB	transcription antitermination factor NusB	transcription	no	unknown	check	Verify against eukaryotic panel
+TIGR01953	nusA	transcription termination factor NusA	transcription	no	unknown	check	Verify against eukaryotic panel
+TIGR02012	recA	recombinase RecA	DNA recombination	possible (rare plastids)	plants (organellar RecA); distant Rad51	check	Plant organellar RecA; exclude for plants
+TIGR02075	pyrH	UMP kinase	nucleotide metabolism	no	plants (plastid PyrH)	check	Other eukaryotes use an unrelated UMP/CMP kinase
+TIGR02191	rnc	ribonuclease III	RNA processing	no	domain homologs (Rnt1, Dicer, Drosha; plant RNC)	check	Full-length bacterial RNase III should score above eukaryotic domains; verify
+TIGR02273	rimM	16S rRNA processing protein RimM	ribosome biogenesis	no	unknown	check	Verify against eukaryotic panel
+TIGR03594	engA	ribosome-associated GTPase EngA/Der	ribosome biogenesis	no	plants (plastid EngA)	check	Absent from animals; present in plant plastids
+TIGR03725	tsaB	tRNA t6A37 synthesis protein TsaB	tRNA modification	no	unknown (absent from KEOPS)	check	Possibly plastid-targeted in plants; verify
+PF00380	rpsI	ribosomal protein uS9	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+PF00410	rpsH	ribosomal protein uS8	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+PF00466	rplJ	ribosomal protein uL10	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+PF01025	grpE	nucleotide exchange factor GrpE	chaperone	no	all (mitochondrial Mge1)	drop	Nuclear-encoded mitochondrial GrpE in all eukaryotes
+PF03726	pnp	polyribonucleotide nucleotidyltransferase (PNPase)	RNA processing	no	all (PNPT1, plastid PNPase)	drop	Bacterial-type PNPase is nuclear-encoded in animals and plants
+TIGR00019	prfA	peptide chain release factor 1	translation	no	all (MTRF1/MTRF1L)	drop	Mitochondrial release factors are bacterial-type
+TIGR00020	prfB	peptide chain release factor 2	translation	no	some lineages (plastid PrfB)	drop	Plant plastid PrfB and other organellar RFs
+TIGR00029	rpsT	ribosomal protein bS20	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR00043	ybeY	rRNA maturation RNase YbeY	ribosome biogenesis	no	all (YBEY)	drop	Human and plant YBEY homologs
+TIGR00059	rplQ	ribosomal protein bL17	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR00061	rplU	ribosomal protein bL21	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR00064	ftsY	SRP receptor FtsY	protein targeting	no	all (SRalpha; cpFtsY in plants)	drop	SRP pathway is universal
+TIGR00090	rsfS	ribosome silencing factor RsfS	translation	no	all (MALSU1; Iojap in plants)	drop	Mitochondrial and plastid homologs
+TIGR00092	ychF	GTP-binding protein YchF	GTPase	no	all (OLA1)	drop	Universal GTPase
+TIGR00116	tsf	elongation factor Ts	translation	no	all (TSFM)	drop	Mitochondrial EF-Ts in all eukaryotes
+TIGR00158	rplI	ribosomal protein bL9	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR00166	rpsF	ribosomal protein bS6	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR00168	infC	translation initiation factor IF-3	translation	no	all (MTIF3)	drop	Mitochondrial IF-3
+TIGR00337	pyrG	CTP synthase	nucleotide metabolism	no	all	drop	Universal enzyme
+TIGR00344	alaS	alanine-tRNA ligase	aminoacyl-tRNA synthetase	no	all (organellar aaRS)	drop	Nuclear-encoded organellar aaRSs are often bacterial-type
+TIGR00382	clpX	ATP-dependent Clp protease ATPase ClpX	proteolysis	no	all (mitochondrial CLPX)	drop	Mitochondrial ClpXP
+TIGR00392	ileS	isoleucine-tRNA ligase	aminoacyl-tRNA synthetase	no	all (organellar aaRS)	drop	See alaS
+TIGR00396	leuS	leucine-tRNA ligase	aminoacyl-tRNA synthetase	no	all (organellar aaRS)	drop	See alaS
+TIGR00398	metG	methionine-tRNA ligase	aminoacyl-tRNA synthetase	no	all (organellar aaRS)	drop	See alaS
+TIGR00414	serS	serine-tRNA ligase	aminoacyl-tRNA synthetase	no	all (organellar aaRS)	drop	See alaS
+TIGR00420	trmU	tRNA 2-thiouridylase MnmA/TrmU	tRNA modification	no	all (MTU1)	drop	Mitochondrial homolog
+TIGR00431	truB	tRNA pseudouridine55 synthase TruB	tRNA modification	no	all (PUS4)	drop	Universal family
+TIGR00435	cysS	cysteine-tRNA ligase	aminoacyl-tRNA synthetase	no	all (organellar aaRS)	drop	See alaS
+TIGR00436	era	GTPase Era	ribosome biogenesis	no	all (ERAL1; plastid Era)	drop	Organellar homologs
+TIGR00442	hisS	histidine-tRNA ligase	aminoacyl-tRNA synthetase	no	all (organellar aaRS)	drop	See alaS
+TIGR00456	argS	arginine-tRNA ligase	aminoacyl-tRNA synthetase	no	all (organellar aaRS)	drop	See alaS
+TIGR00459	aspS	aspartate-tRNA ligase	aminoacyl-tRNA synthetase	no	all (organellar aaRS)	drop	See alaS
+TIGR00460	fmt	methionyl-tRNA formyltransferase	translation	no	all (MTFMT)	drop	Organellar fMet initiation
+TIGR00468	pheS	phenylalanine-tRNA ligase alpha	aminoacyl-tRNA synthetase	no	all (FARS2)	drop	See alaS
+TIGR00472	pheT	phenylalanine-tRNA ligase beta	aminoacyl-tRNA synthetase	no	some lineages	drop	Plastid-targeted PheRS in plants
+TIGR00487	infB	translation initiation factor IF-2	translation	no	all (MTIF2)	drop	Mitochondrial IF-2
+TIGR00496	frr	ribosome recycling factor	translation	no	all (MRRF)	drop	Mitochondrial RRF
+TIGR00539	hemN	oxygen-independent coproporphyrinogen III oxidase-like	cofactor metabolism	no	some lineages (HemN-like radical SAM, e.g. RSAD1)	drop	Radical SAM family is widespread
+TIGR00593	polA	DNA polymerase I	DNA replication	no	all (family A: Pol gamma; plant POP)	drop	Organellar replicases are family-A polymerases
+TIGR00717	rpsA	ribosomal protein bS1	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR00755	rsmA	16S rRNA dimethyltransferase KsgA/RsmA	rRNA modification	no	all (DIM1, TFB1M)	drop	Universal family
+TIGR00928	purB	adenylosuccinate lyase	nucleotide metabolism	no	all	drop	Universal enzyme
+TIGR00959	ffh	signal recognition particle protein Ffh	protein targeting	no	all (SRP54; cpSRP54)	drop	SRP pathway is universal
+TIGR00963	secA	preprotein translocase SecA	protein secretion	yes (red-algal-derived plastids)	plants (cpSecA)	drop	Plastid-encoded in red algae and relatives
+TIGR00964	secE	preprotein translocase SecE	protein secretion	possible	all (Sec61 gamma; cpSecE)	drop	Sec61 gamma is the SecE homolog
+TIGR00967	secY	preprotein translocase SecY	protein secretion	yes (plastids; jakobid mitochondria)	all (Sec61 alpha)	drop	Organelle-encoded and universal
+TIGR01009	rpsC	ribosomal protein uS3	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01011	rpsB	ribosomal protein uS2	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01017	rpsD	ribosomal protein uS4	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01021	rpsE	ribosomal protein uS5	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01029	rpsG	ribosomal protein uS7	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01032	rplT	ribosomal protein bL20	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01039	atpD	ATP synthase F1 beta subunit	energy	yes (plastid atpB)	all (mitochondrial ATP synthase)	drop	Plastid-encoded and nuclear mitochondrial copy
+TIGR01044	rplV	ribosomal protein uL22	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01066	rplM	ribosomal protein uL13	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01071	rplO	ribosomal protein uL15	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01079	rplX	ribosomal protein uL24	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01146	atpG	ATP synthase F1 gamma subunit	energy	no	all (mitochondrial ATP synthase)	drop	Nuclear-encoded in every eukaryote
+TIGR01164	rplP	ribosomal protein uL16	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01169	rplA	ribosomal protein uL1	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01171	rplB	ribosomal protein uL2	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR01302	guaB	IMP dehydrogenase	nucleotide metabolism	no	all	drop	Universal enzyme
+TIGR01393	lepA	elongation factor 4 LepA	translation	no	all (GUF1)	drop	Mitochondrial homolog
+TIGR01632	rplK	ribosomal protein uL11	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR02013	rpoB	RNA polymerase beta subunit	transcription	yes (plastids; jakobid mitochondria)	distant (RNA Pol II)	drop	Plastid-encoded PEP polymerase
+TIGR02027	rpoA	RNA polymerase alpha subunit	transcription	yes (plastids; jakobid mitochondria)	distant	drop	Plastid-encoded
+TIGR02350	dnaK	chaperone DnaK	chaperone	yes (some red algal plastids)	all (mitochondrial and plastid Hsp70)	drop	Organellar Hsp70s are bacterial-type
+TIGR02386	rpoC	RNA polymerase beta-prime subunit	transcription	yes (plastids; jakobid mitochondria)	distant (RNA Pol II)	drop	Plastid-encoded PEP polymerase
+TIGR02432	tilS	tRNA(Ile)-lysidine synthetase	tRNA modification	yes (ycf62 in some plastids)	plants	drop	Plastid-encoded in several algae
+TIGR02729	obgE	Obg family GTPase CgtA	GTPase	no	all (GTPBP5/10; plastid ObgC)	drop	Organellar homologs
+TIGR03263	gmk	guanylate kinase	nucleotide metabolism	no	all	drop	Universal enzyme
+TIGR03625	rplC	ribosomal protein uL3	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR03632	rpsK	ribosomal protein uS11	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR03654	rplF	ribosomal protein uL6	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages
+TIGR03723	tsaD	tRNA t6A37 synthesis protein TsaD	tRNA modification	no	all (KAE1/QRI7)	drop	Universal t6A family
+TIGR03953	rplD	ribosomal protein uL4	ribosome	yes	all (organellar ribosome paralogs)	drop	Ribosomal proteins are encoded in plastid and/or mitochondrial genomes in many lineages

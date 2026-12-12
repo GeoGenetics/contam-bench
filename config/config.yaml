@@ -1,0 +1,25 @@
+# Real benchmark on Dandy. Large outputs go to scratch, never into git.
+#   snakemake -s workflow/Snakefile --configfile config/config.yaml -c 8
+outdir: /projects/caeg/scratch/qct100/contam-bench
+
+# genome_id, fasta, assembly_report (NCBI *_assembly_report.txt; may be empty)
+eukaryote_panel: config/eukaryote_panel.tsv
+# genome_id, fasta
+contaminants: config/contaminants.tsv
+
+spikein:
+  fractions: [0, 0.01, 0.05]   # 0 = clean genome, measures false positives
+  seeds: [1]
+  median_len: 5000             # median length of added contaminant contigs (bp)
+  sigma: 0.8                   # log-normal spread of contig lengths
+  min_len: 1000
+
+methods:
+  marker_scan:
+    # HMM file with the marker profiles (TIGRFAM/Pfam); see README
+    hmms: resources/markers/markers.hmm
+    markers_table: resources/markers/bac120_organelle_screen.tsv
+    recommendation: [keep]
+    min_contig_len: 1000
+    min_markers: 3             # distinct markers needed to flag a genome
+    threads: 4

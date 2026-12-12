@@ -1,0 +1,13 @@
+# Assembly name:  toy_eukaryote
+# Synthetic report for tests
+#
+# Sequence-Name	Sequence-Role	Assigned-Molecule	Assigned-Molecule-Location/Type	GenBank-Accn	Relationship	RefSeq-Accn	Assembly-Unit	Sequence-Length	UCSC-style-name
+toy_euk_ctg01	assembled-molecule	na	Chromosome	toy_euk_ctg01	=	na	Primary Assembly	43133	na
+toy_euk_ctg02	assembled-molecule	na	Chromosome	toy_euk_ctg02	=	na	Primary Assembly	22728	na
+toy_euk_ctg03	assembled-molecule	na	Chromosome	toy_euk_ctg03	=	na	Primary Assembly	25057	na
+toy_euk_ctg04	assembled-molecule	na	Chromosome	toy_euk_ctg04	=	na	Primary Assembly	54111	na
+toy_euk_ctg05	assembled-molecule	na	Chromosome	toy_euk_ctg05	=	na	Primary Assembly	32565	na
+toy_euk_ctg06	assembled-molecule	na	Chromosome	toy_euk_ctg06	=	na	Primary Assembly	36163	na
+toy_euk_ctg07	assembled-molecule	na	Chromosome	toy_euk_ctg07	=	na	Primary Assembly	57677	na
+toy_euk_ctg08	assembled-molecule	na	Chromosome	toy_euk_ctg08	=	na	Primary Assembly	46264	na
+toy_euk_mito	assembled-molecule	na	Mitochondrion	toy_euk_mito	=	na	Primary Assembly	4688	na
