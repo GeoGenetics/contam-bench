@@ -22,14 +22,19 @@ HMMs of bacteria-specific marker genes
 ([pyhmmer](https://github.com/althonos/pyhmmer)).
 
 - Contigs that NCBI labels as organelle sequences (mitochondrion, chloroplast,
-  plastid, apicoplast, kinetoplast, cyanelle, chromatophore; read from the
-  `*_assembly_report.txt`) are skipped, because organelle genomes are of
-  bacterial origin.
+  plastid, apicoplast, kinetoplast, cyanelle, chromatophore) are skipped,
+  because organelle genomes are of bacterial origin. Labels are read from the
+  FTP `*_assembly_report.txt` or from the `sequence_report.jsonl` that
+  `datasets download genome --include seq-report` provides.
 - A contig with at least one marker hit is flagged.
 - A genome is flagged when its flagged contigs carry at least `--min-markers`
   distinct markers.
 - HMM trusted cutoffs (TC) are used when every HMM has them; otherwise an
   E-value threshold (`--evalue`).
+- With `--report-evalue`, every hit down to that E-value is reported, with the
+  model's TC and whether the hit passes it (`above_cutoff`). Flags still use
+  only passing hits. This is for marker validation.
+- Gene calling runs in parallel over contigs with `--cpus`.
 
 Which markers to use is defined in
 `resources/markers/bac120_organelle_screen.tsv`: all 120 GTDB bac120 markers
@@ -50,6 +55,50 @@ clean genome, which measures false positives. `contam-filter evaluate` compares 
 method's per-contig flags with the truth table (precision and recall, by contig
 count and by bp).
 
+## Marker validation (`workflow/validate.smk`)
+
+Tests whether each bac120 marker is specific to bacteria, by scanning with all
+120 markers and reporting every hit:
+
+- bacterial genomes from many phyla (sensitivity);
+- all RefSeq mitochondrion and plastid genomes (any passing hit means the
+  marker is organelle-encoded somewhere);
+- clean eukaryotic nuclear genomes, one per lineage (organelle contigs
+  skipped), to find nuclear homologs and how close they come to the cutoff.
+
+The genomes are chosen once and committed:
+
+```bash
+contam-filter pick-genomes config/validation_request.tsv -o config/validation_panel.tsv
+```
+
+`config/validation_request.tsv` lists taxa (or accessions) and how many genomes
+to take. For taxa, RefSeq reference genomes are shuffled with a fixed seed
+(`--seed`, default 1) and taken one per genus, because NCBI returns them sorted
+by name. The largest phyla are requested by class, so that for example
+Alphaproteobacteria (the group mitochondria descend from) are included.
+Review the resulting panel before committing it. Then:
+
+```bash
+snakemake -s workflow/validate.smk --configfile config/validate.yaml -c 8
+```
+
+The workflow downloads TIGRFAM 15.0, the organelle collections and the panel
+genomes (with NCBI `datasets`), scans them and writes `marker_validation.tsv`:
+per marker the trusted cutoff, sensitivity in bacteria, organelle genomes with
+a passing hit, the highest eukaryotic score and its lineage, the margin below
+the cutoff, the curated recommendation and a suggested one. `all_hits.tsv`
+holds every hit for plotting score distributions.
+
+Suggested recommendations: `drop` (passes the cutoff in an organelle genome or
+in two or more eukaryotic lineages), `lineage_specific:<lineage>`,
+`low_sensitivity` (found in fewer than 95% of bacteria), `check` (a eukaryotic
+homolog within 20% of the cutoff) or `keep`. Thresholds are set in the config.
+
+Tested on synthetic data only (unit tests, and the workflow run on toy files
+placed where the downloads go); not yet run on real data. The six Pfam markers
+of bac120 are not in the TIGRFAM library and are reported as missing.
+
 ## Layout
 
 ```
@@ -69,9 +118,11 @@ Each method writes `contigs.tsv` with at least the columns `contig` and
 git clone https://github.com/GeoGenetics/contam-bench.git
 cd contam-bench
 pip install -e ".[dev]"     # contam-filter + pytest + snakemake
+conda install -c conda-forge ncbi-datasets-cli   # for the marker validation downloads
 ```
 
-Tested with Python 3.13, pyrodigal 3.7, pyhmmer 0.12 and Snakemake 9.
+Tested with Python 3.13, pyrodigal 3.7, pyhmmer 0.12 and Snakemake 9;
+`datasets` 18.9.0 installed on Dandy.
 
 ## Quick check on synthetic data
 
@@ -102,9 +153,8 @@ Results go to `outdir` in the config (scratch on Dandy), never into git.
 
 ## Roadmap
 
-1. Validate the marker table: scan RefSeq organelle genomes and a panel of
-   clean eukaryotic genomes, and move markers with hits to `drop` or to
-   lineage-specific use.
+1. Validate the marker table (workflow written, see above): run it on Dandy and
+   update `bac120_organelle_screen.tsv` from the results.
 2. Add bacteria-specific markers outside bac120 (e.g. dnaB, mur genes, lpx
    genes, tmRNA).
 3. Add composition-based methods (GC and tetranucleotide outliers) and

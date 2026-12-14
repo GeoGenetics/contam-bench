@@ -23,6 +23,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--min-contig-len", type=int, default=1000)
     s.add_argument("--min-markers", type=int, default=3, help="distinct markers to flag a genome")
     s.add_argument("--evalue", type=float, default=1e-10, help="used only if HMMs lack trusted cutoffs")
+    s.add_argument("--report-evalue", type=float,
+                   help="report every hit up to this E-value, with the trusted cutoff "
+                        "(for marker validation); flags still use the cutoff")
     s.add_argument("--cpus", type=int, default=1)
     s.add_argument("-o", "--outdir", required=True)
 
@@ -50,6 +53,21 @@ def main(argv: list[str] | None = None) -> int:
     h.add_argument("--recommendation", nargs="+", default=["keep"])
     h.add_argument("-o", "--out", required=True)
 
+    v = sub.add_parser("validate-report", help="per-marker validation table from scans")
+    v.add_argument("--manifest", required=True, help="TSV: group, lineage, genome, hits, contigs")
+    v.add_argument("--hmms", required=True, help="the HMM file used for the scans")
+    v.add_argument("--markers-table", help="curated table, for gene names and curated calls")
+    v.add_argument("--min-sensitivity", type=float, default=0.95)
+    v.add_argument("--min-margin", type=float, default=0.2)
+    v.add_argument("-o", "--out", required=True)
+    v.add_argument("--hits-out", help="also write all hits in one long table")
+
+    g = sub.add_parser("pick-genomes", help="choose panel genomes with NCBI datasets")
+    g.add_argument("request", help="TSV: group, lineage, query, n, level")
+    g.add_argument("-o", "--out", required=True)
+    g.add_argument("--limit", default="all", help="summaries fetched per taxon (default: all)")
+    g.add_argument("--seed", type=int, default=1, help="seed for the random choice within a taxon")
+
     a = p.parse_args(argv)
 
     if a.cmd == "scan":
@@ -58,7 +76,8 @@ def main(argv: list[str] | None = None) -> int:
         from .marker_scan import load_hmms, scan, write_outputs
         acc = marker_accessions(a.markers_table, set(a.recommendation)) if a.markers_table else None
         hmms = load_hmms(a.hmms, acc)
-        contigs, hits = scan(a.fasta, hmms, a.assembly_report, a.min_contig_len, a.evalue, cpus=a.cpus)
+        contigs, hits = scan(a.fasta, hmms, a.assembly_report, a.min_contig_len, a.evalue,
+                             cpus=a.cpus, report_evalue=a.report_evalue)
         write_outputs(a.outdir, a.genome or Path(a.fasta).name, contigs, hits, a.min_markers)
     elif a.cmd == "spikein":
         from .spikein import spike_in
@@ -72,6 +91,17 @@ def main(argv: list[str] | None = None) -> int:
         missing = select_hmms(a.libraries, marker_accessions(a.markers_table, set(a.recommendation)), a.out)
         if missing:
             print("not found in libraries: " + " ".join(missing), file=sys.stderr)
+    elif a.cmd == "validate-report":
+        from .marker_scan import HIT_COLUMNS
+        from .validation import build_report, write_tsv
+        rows, long_rows = build_report(a.manifest, a.hmms, a.markers_table,
+                                       a.min_sensitivity, a.min_margin)
+        write_tsv(rows, a.out)
+        if a.hits_out:
+            write_tsv(long_rows, a.hits_out, ["group", "lineage", "genome", *HIT_COLUMNS])
+    elif a.cmd == "pick-genomes":
+        from .ncbi import pick
+        pick(a.request, a.out, a.limit, a.seed)
     return 0
 
 

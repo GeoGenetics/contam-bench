@@ -9,5 +9,6 @@ dependencies:
   - pip
   - snakemake>=8
   - pytest
+  - ncbi-datasets-cli
   - pip:
       - -e .

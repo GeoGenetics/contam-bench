@@ -5,11 +5,20 @@ caller (Prodigal, via pyrodigal) recovers them accurately from any contig.
 Their proteins are searched with profile HMMs of bacteria-specific marker genes
 (pyhmmer). A marker hit on a contig that is not an annotated organelle sequence
 is evidence of bacterial DNA.
+
+Two reporting modes:
+- default: only hits passing the cutoff are reported (trusted cutoffs when all
+  HMMs have them, otherwise an E-value threshold);
+- report_evalue set: every hit up to that E-value is reported, with the model's
+  trusted cutoff and whether the hit passes it. Used to see how close
+  non-bacterial homologs come to the cutoff (marker validation). Flags are
+  still based only on hits that pass the cutoff.
 """
 
 from __future__ import annotations
 
 import csv
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,6 +29,8 @@ from .fasta import read_fasta
 from .organelles import organelle_ids
 
 ALPHABET = pyhmmer.easel.Alphabet.amino()
+HIT_COLUMNS = ["contig", "gene", "start", "end", "strand", "marker", "bitscore",
+               "evalue", "tc", "above_cutoff"]
 
 
 @dataclass
@@ -44,23 +55,35 @@ def _strip_version(acc: str) -> str:
     return acc.split(".")[0]
 
 
+def _marker_id(hmm) -> str:
+    return _strip_version(hmm.accession or hmm.name)
+
+
 def load_hmms(path: str | Path, accessions: set[str] | None = None) -> list:
-    """Load profile HMMs, optionally keeping only the given accessions (versions ignored).
-    An HMM without an accession is matched by its name."""
+    """Load profile HMMs (plain or gzipped file), optionally keeping only the given
+    accessions (versions ignored). An HMM without an accession is matched by its name."""
     keep = {_strip_version(a) for a in accessions} if accessions else None
     hmms = []
     with pyhmmer.plan7.HMMFile(str(path)) as fh:
         for hmm in fh:
-            key = _strip_version(hmm.accession or hmm.name)
-            if keep is None or key in keep:
+            if keep is None or _marker_id(hmm) in keep:
                 hmms.append(hmm)
     if not hmms:
         raise ValueError(f"no HMMs selected from {path}")
     return hmms
 
 
-def _marker_id(hmm) -> str:
-    return _strip_version(hmm.accession or hmm.name)
+def _chunks(records, max_bp: int = 50_000_000, max_n: int = 512):
+    """Group FASTA records into chunks for parallel gene calling."""
+    chunk, bp = [], 0
+    for rec in records:
+        chunk.append(rec)
+        bp += len(rec[1])
+        if bp >= max_bp or len(chunk) >= max_n:
+            yield chunk
+            chunk, bp = [], 0
+    if chunk:
+        yield chunk
 
 
 def scan(
@@ -71,15 +94,14 @@ def scan(
     evalue: float = 1e-10,
     batch_proteins: int = 200_000,
     cpus: int = 1,
+    report_evalue: float | None = None,
 ) -> tuple[dict[str, ContigResult], list[dict]]:
-    """Scan one assembly. Returns per-contig results and a list of marker hits.
-
-    Trusted cutoffs (TC) are used when every HMM carries them; otherwise hits
-    must pass the E-value threshold.
-    """
+    """Scan one assembly. Returns per-contig results and a list of marker hits
+    (best marker per predicted gene)."""
     skip = organelle_ids(assembly_report)
     skip_base = {_strip_version(s) for s in skip}
     use_tc = all(h.cutoffs.trusted_available() for h in hmms)
+    tc = {_marker_id(h): (h.cutoffs.trusted[0] if h.cutoffs.trusted_available() else None) for h in hmms}
     finder = pyrodigal.GeneFinder(meta=True, mask=True)
 
     contigs: dict[str, ContigResult] = {}
@@ -87,52 +109,72 @@ def scan(
     hits: list[dict] = []
     batch: list = []
 
+    def passes(marker: str, score: float, ev: float) -> bool:
+        if use_tc:
+            return score >= tc[marker]
+        return ev <= evalue
+
     def flush() -> None:
         if not batch:
             return
-        kwargs = {"cpus": cpus}
-        if use_tc:
-            kwargs["bit_cutoffs"] = "trusted"
+        if report_evalue is not None:
+            kwargs = {"E": report_evalue}
+        elif use_tc:
+            kwargs = {"bit_cutoffs": "trusted"}
         else:
-            kwargs["E"] = evalue
+            kwargs = {"E": evalue}
         best: dict[str, dict] = {}
-        for top in pyhmmer.hmmer.hmmsearch(hmms, batch, **kwargs):
+        for top in pyhmmer.hmmer.hmmsearch(hmms, batch, cpus=cpus, **kwargs):
             marker = _marker_id(top.query)
             for hit in top:
                 if not hit.included:
                     continue
                 gid = hit.name if isinstance(hit.name, str) else hit.name.decode()
-                if gid not in best or hit.score > best[gid]["bitscore"]:
+                ok = True if report_evalue is None else passes(marker, hit.score, hit.evalue)
+                rank = (ok, hit.score)
+                if gid not in best or rank > best[gid]["_rank"]:
                     contig, start, end, strand = genes_meta[gid]
                     best[gid] = {
                         "contig": contig, "gene": gid, "start": start, "end": end,
                         "strand": strand, "marker": marker,
                         "bitscore": round(hit.score, 1), "evalue": f"{hit.evalue:.2e}",
+                        "tc": "" if tc[marker] is None else round(tc[marker], 2),
+                        "above_cutoff": int(ok), "_rank": rank,
                     }
         for h in best.values():
-            contigs[h["contig"]].markers.add(h["marker"])
+            h.pop("_rank")
+            if h["above_cutoff"]:
+                contigs[h["contig"]].markers.add(h["marker"])
             hits.append(h)
         batch.clear()
         genes_meta.clear()
 
-    for name, seq in read_fasta(fasta):
-        res = ContigResult(contig=name, length=len(seq), status="scanned")
-        contigs[name] = res
-        if name in skip or _strip_version(name) in skip_base:
-            res.status = "organelle_skipped"
-            continue
-        if len(seq) < min_contig_len:
-            res.status = "too_short"
-            continue
-        for i, gene in enumerate(finder.find_genes(seq.upper().encode()), 1):
-            res.n_genes += 1
-            res.coding_bp += gene.end - gene.begin + 1
-            gid = f"{name}|g{i}"
-            prot = gene.translate().rstrip("*")
-            genes_meta[gid] = (name, gene.begin, gene.end, gene.strand)
-            batch.append(pyhmmer.easel.TextSequence(name=gid.encode(), sequence=prot).digitize(ALPHABET))
-            if len(batch) >= batch_proteins:
-                flush()
+    def call_genes(seq: str):
+        return finder.find_genes(seq.upper().encode())
+
+    with ThreadPoolExecutor(max_workers=max(1, cpus)) as pool:
+        for chunk in _chunks(read_fasta(fasta)):
+            todo = []
+            for name, seq in chunk:
+                res = ContigResult(contig=name, length=len(seq), status="scanned")
+                contigs[name] = res
+                if name in skip or _strip_version(name) in skip_base:
+                    res.status = "organelle_skipped"
+                elif len(seq) < min_contig_len:
+                    res.status = "too_short"
+                else:
+                    todo.append((name, seq))
+            for (name, _), genes in zip(todo, pool.map(call_genes, [s for _, s in todo])):
+                res = contigs[name]
+                for i, gene in enumerate(genes, 1):
+                    res.n_genes += 1
+                    res.coding_bp += gene.end - gene.begin + 1
+                    gid = f"{name}|g{i}"
+                    genes_meta[gid] = (name, gene.begin, gene.end, gene.strand)
+                    prot = gene.translate().rstrip("*")
+                    batch.append(pyhmmer.easel.TextSequence(name=gid.encode(), sequence=prot).digitize(ALPHABET))
+                if len(batch) >= batch_proteins:
+                    flush()
     flush()
     return contigs, hits
 
@@ -165,8 +207,7 @@ def write_outputs(prefix: str | Path, genome: str, contigs, hits, min_markers: i
             w.writerow([c.contig, c.length, c.status, c.n_genes, f"{c.coding_density:.3f}",
                         len(c.markers), ",".join(sorted(c.markers)), int(c.flagged)])
     with open(prefix / "hits.tsv", "w", newline="") as fh:
-        cols = ["contig", "gene", "start", "end", "strand", "marker", "bitscore", "evalue"]
-        w = csv.DictWriter(fh, fieldnames=cols, delimiter="\t", lineterminator="\n")
+        w = csv.DictWriter(fh, fieldnames=HIT_COLUMNS, delimiter="\t", lineterminator="\n")
         w.writeheader()
         w.writerows(sorted(hits, key=lambda h: (h["contig"], h["start"])))
     summary = summarise(genome, contigs, min_markers)
