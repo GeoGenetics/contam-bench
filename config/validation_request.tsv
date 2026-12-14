@@ -1,0 +1,28 @@
+group	lineage	query	n	level
+bacteria	Pseudomonadota	Alphaproteobacteria	3	complete
+bacteria	Pseudomonadota	Betaproteobacteria	2	complete
+bacteria	Pseudomonadota	Gammaproteobacteria	3	complete
+bacteria	Bacillota	Bacilli	3	complete
+bacteria	Bacillota	Clostridia	3	complete
+bacteria	Actinomycetota	Actinomycetota	3	complete
+bacteria	Bacteroidota	Bacteroidota	3	complete
+bacteria	Cyanobacteriota	Cyanobacteriota	3	complete
+bacteria	Myxococcota	Myxococcota	2	complete
+bacteria	Thermodesulfobacteriota	Thermodesulfobacteriota	2	complete
+bacteria	Spirochaetota	Spirochaetota	3	complete
+bacteria	Chlamydiota	Chlamydiota	3	complete
+bacteria	Planctomycetota	Planctomycetota	3	complete
+bacteria	Deinococcota	Deinococcota	3	complete
+bacteria	Campylobacterota	Campylobacterota	3	complete
+bacteria	Mycoplasmatota	Mycoplasmatota	3	complete
+bacteria	Thermotogota	Thermotogota	3	complete
+bacteria	Chloroflexota	Chloroflexota	3	complete
+bacteria	Candidatus Saccharibacteria	Candidatus Saccharibacteria	3	complete
+eukaryote	vertebrate	GCF_009914755.1	1	
+eukaryote	plant	Arabidopsis thaliana	1	
+eukaryote	moss	Physcomitrium patens	1	
+eukaryote	green_alga	Chlamydomonas reinhardtii	1	
+eukaryote	insect	Drosophila melanogaster	1	
+eukaryote	fungus	Saccharomyces cerevisiae	1	
+eukaryote	apicomplexa	Plasmodium falciparum	1	
+eukaryote	mammal	GCA_040182635.1	1	

@@ -1,0 +1,28 @@
+# Marker validation on Dandy.
+#   snakemake -s workflow/validate.smk --configfile config/validate.yaml -c 8
+outdir: /projects/caeg/scratch/qct100/contam-bench/validation
+
+# Genomes to scan: made with `contam-filter pick-genomes config/validation_request.tsv`,
+# reviewed, then committed. Columns: group (bacteria | eukaryote), lineage, accession, organism
+panel: config/validation_panel.tsv
+
+markers_table: resources/markers/bac120_organelle_screen.tsv
+
+# NCBI sources (checked on Dandy, Dec 2026). The organelle file list changes with
+# RefSeq releases; list the files at the two directories to update it.
+tigrfam_url: https://ftp.ncbi.nlm.nih.gov/hmm/TIGRFAMs/release_15.0/TIGRFAMs_15.0_HMM.LIB.gz
+organelle_urls:
+  - https://ftp.ncbi.nlm.nih.gov/refseq/release/mitochondrion/mitochondrion.1.1.genomic.fna.gz
+  - https://ftp.ncbi.nlm.nih.gov/refseq/release/plastid/plastid.1.1.genomic.fna.gz
+  - https://ftp.ncbi.nlm.nih.gov/refseq/release/plastid/plastid.1.2.genomic.fna.gz
+  - https://ftp.ncbi.nlm.nih.gov/refseq/release/plastid/plastid.2.1.genomic.fna.gz
+  - https://ftp.ncbi.nlm.nih.gov/refseq/release/plastid/plastid.2.2.genomic.fna.gz
+  - https://ftp.ncbi.nlm.nih.gov/refseq/release/plastid/plastid.3.1.genomic.fna.gz
+
+report_evalue: 1e-5      # report hits down to this E-value, with each model's trusted cutoff
+min_contig_len: 1000
+threads: 8
+
+# Suggested-recommendation thresholds
+min_sensitivity: 0.95    # fraction of bacterial genomes with a passing hit
+min_margin: 0.2          # highest eukaryotic score must be at least 20% below the cutoff

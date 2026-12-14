@@ -1,0 +1,63 @@
+group	lineage	accession	organism
+bacteria	Pseudomonadota	GCF_964264755.1	Candidatus Tisiphia endosymbiont of Nemotelus uliginosus
+bacteria	Pseudomonadota	GCF_947251545.1	Wolbachia endosymbiont (group A) of Anomoia purmunda
+bacteria	Pseudomonadota	GCF_003324715.1	Cereibacter sphaeroides 2.4.1
+bacteria	Pseudomonadota	GCF_037478055.1	Mycetohabitans rhizoxinica
+bacteria	Pseudomonadota	GCF_009586235.1	Burkholderia cepacia
+bacteria	Pseudomonadota	GCF_020541225.1	Candidatus Steffania adelgidicola
+bacteria	Pseudomonadota	GCF_023650515.1	Alkalimarinus coralli
+bacteria	Pseudomonadota	GCF_024347355.1	Vibrio chagasii
+bacteria	Bacillota	GCF_044794325.1	Staphylococcus pseudoxylosus
+bacteria	Bacillota	GCF_006007945.1	Companilactobacillus futsaii
+bacteria	Bacillota	GCF_016495725.1	Salicibibacter cibarius
+bacteria	Bacillota	GCF_000225345.1	Roseburia hominis A2-183
+bacteria	Bacillota	GCF_016027375.1	Clostridium perfringens
+bacteria	Bacillota	GCF_054391835.1	Thermalkanevorax longiformis
+bacteria	Actinomycetota	GCF_019316905.1	Tessaracoccus palaemonis
+bacteria	Actinomycetota	GCF_017948325.1	Brevibacterium oceani
+bacteria	Actinomycetota	GCF_052828665.1	Streptomyces graminifolii
+bacteria	Bacteroidota	GCF_014784055.1	Polaribacter haliotis
+bacteria	Bacteroidota	GCF_022811645.1	Hymenobacter monticola
+bacteria	Bacteroidota	GCF_057220795.1	Tenacibaculum profundicola
+bacteria	Cyanobacteriota	GCF_000317085.1	Pseudanabaenococcus habilitatus PCC 7502
+bacteria	Cyanobacteriota	GCF_000011345.1	Thermosynechococcus vestitus BP-1
+bacteria	Cyanobacteriota	GCF_050500245.1	Microcystis ichthyoblabe FBCC-A1114
+bacteria	Myxococcota	GCF_001263205.1	Labilithrix luteola
+bacteria	Myxococcota	GCF_033547035.1	Archangium violaceum
+bacteria	Thermodesulfobacteriota	GCF_000195295.1	Desulfobacca acetoxidans DSM 11109
+bacteria	Thermodesulfobacteriota	GCF_003966735.1	Desulfovibrio ferrophilus
+bacteria	Spirochaetota	GCF_027925085.1	Candidatus Borrelia fainii
+bacteria	Spirochaetota	GCF_000223215.1	Brachyspira intermedia PWS/A
+bacteria	Spirochaetota	GCF_006874765.1	Leptospira weilii
+bacteria	Chlamydiota	GCF_900239975.1	Chlamydia poikilotherma
+bacteria	Chlamydiota	GCF_000011565.2	Candidatus Protochlamydia amoebophila UWE25
+bacteria	Chlamydiota	GCF_000253035.1	Parachlamydia acanthamoebae UV-7
+bacteria	Planctomycetota	GCF_013128195.2	Frigoriglobus tundricola
+bacteria	Planctomycetota	GCF_051175385.1	Tundrisphaera lichenicola
+bacteria	Planctomycetota	GCF_055386265.1	Thermogutta hypogea
+bacteria	Deinococcota	GCF_020546685.1	Deinococcus radiodurans R1 = ATCC 13939 = DSM 20539
+bacteria	Deinococcota	GCF_000092125.1	Allomeiothermus silvanus DSM 9946
+bacteria	Deinococcota	GCF_055393575.1	Thermus kawarayensis JCM 12314
+bacteria	Campylobacterota	GCF_018968685.1	Campylobacter novaezeelandiae
+bacteria	Campylobacterota	GCF_059705355.1	Sulfurimonas lacustris
+bacteria	Campylobacterota	GCF_016593255.1	Hydrogenimonas urashimensis
+bacteria	Mycoplasmatota	GCF_026821955.1	Candidatus Phytoplasma rubi
+bacteria	Mycoplasmatota	GCF_964030685.1	Spiroplasma endosymbiont of Dilophus febrilis
+bacteria	Mycoplasmatota	GCF_900660675.1	Mycoplasmopsis columboralis
+bacteria	Thermotogota	GCF_000017545.1	Fervidobacterium nodosum Rt17-B1
+bacteria	Thermotogota	GCF_017358165.1	Thermosipho ferrireducens
+bacteria	Thermotogota	GCF_000018945.1	Thermotoga neapolitana DSM 4359
+bacteria	Chloroflexota	GCF_004208415.1	Ktedonosporobacter rubrisoli
+bacteria	Chloroflexota	GCF_000018865.1	Chloroflexus aurantiacus J-10-fl
+bacteria	Chloroflexota	GCF_055387525.1	Caldilinea tarbellica
+bacteria	Candidatus Saccharibacteria	GCF_025273655.1	Candidatus Mycosynbacter amalyticus
+bacteria	Candidatus Saccharibacteria	GCF_018866205.1	Candidatus Minimicrobia vallesae
+bacteria	Candidatus Saccharibacteria	GCF_030253535.1	Candidatus Southlakia epibionticum
+eukaryote	vertebrate	GCF_009914755.1	Homo sapiens
+eukaryote	plant	GCF_000001735.4	Arabidopsis thaliana
+eukaryote	moss	GCF_059467195.1	Physcomitrium patens
+eukaryote	green_alga	GCF_000002595.2	Chlamydomonas reinhardtii
+eukaryote	insect	GCF_000001215.4	Drosophila melanogaster
+eukaryote	fungus	GCF_000146045.2	Saccharomyces cerevisiae S288C
+eukaryote	apicomplexa	GCF_000002765.6	Plasmodium falciparum 3D7
+eukaryote	mammal	GCA_040182635.1	Pantholops hodgsonii
