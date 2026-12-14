@@ -20,7 +20,7 @@ with open(config["panel"]) as fh:
 ORGANELLE_URLS = {Path(u).name.replace(".genomic.fna.gz", ""): u for u in config["organelle_urls"]}
 
 wildcard_constraints:
-    acc="GC[AF]_[0-9]+\.[0-9]+",
+    acc=r"GC[AF]_[0-9]+\.[0-9]+",
     org="[A-Za-z0-9_.]+",
 
 
