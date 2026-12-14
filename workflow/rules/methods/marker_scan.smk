@@ -2,7 +2,7 @@ MS = config["methods"].get("marker_scan", {})
 
 
 def assembly_report_arg(wc):
-    rep = EUKARYOTES[eukaryote_of(wc.testset)].get("assembly_report", "")
+    rep = host_of(wc.testset).get("assembly_report", "")
     return f"--assembly-report {rep}" if rep else ""
 
 

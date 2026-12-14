@@ -1,5 +1,10 @@
-"""contam-bench: build test assemblies with known bacterial contamination,
-run detection methods on them and score the results.
+"""contam-bench: build test assemblies with known contamination, run detection
+methods on them and score the results.
+
+The config defines experiments. Each experiment has host genomes, a pool of
+contaminant genomes and the methods to test, e.g. bacteria spiked into
+eukaryotes (scored for marker_scan) or human DNA spiked into bacteria (scored
+for human_scan). Test assemblies are named {experiment}__{host}__f{fraction}__s{seed}.
 
 Run from the repository root, e.g.
     snakemake -s workflow/Snakefile --configfile config/toy.yaml -c 2
@@ -15,31 +20,45 @@ def read_table(path):
 
 
 OUTDIR = Path(config["outdir"])
-EUKARYOTES = read_table(config["eukaryote_panel"])
-CONTAMINANTS = read_table(config["contaminants"])
-SPIKE = config["spikein"]
-METHODS = [m for m, opts in config["methods"].items() if opts.get("enabled", True)]
+SPIKE_DEFAULTS = config.get("spikein", {})
 
-TESTSETS = [
-    f"{euk}__f{frac}__s{seed}"
-    for euk in EUKARYOTES
-    for frac in SPIKE["fractions"]
-    for seed in SPIKE["seeds"]
-]
+EXPERIMENTS = {}
+for name, exp in config["experiments"].items():
+    EXPERIMENTS[name] = {
+        "hosts": read_table(exp["hosts"]),
+        "contaminants": read_table(exp["contaminants"]),
+        "methods": exp["methods"],
+        "spikein": {**SPIKE_DEFAULTS, **exp.get("spikein", {})},
+    }
+
+TESTSETS = {}  # testset name -> (experiment, host)
+for name, exp in EXPERIMENTS.items():
+    for host in exp["hosts"]:
+        for frac in exp["spikein"]["fractions"]:
+            for seed in exp["spikein"]["seeds"]:
+                TESTSETS[f"{name}__{host}__f{frac}__s{seed}"] = (name, host)
+
+PAIRS = [(m, t) for t, (e, _) in TESTSETS.items() for m in EXPERIMENTS[e]["methods"]]
 
 wildcard_constraints:
-    euk="[^/_]+(_[^/_]+)*",
-    frac="[0-9.]+",
-    seed="[0-9]+",
+    exp=r"[A-Za-z0-9]+(_[A-Za-z0-9]+)*",
+    host=r"[A-Za-z0-9.]+(_[A-Za-z0-9.]+)*",
+    frac=r"[0-9.]+",
+    seed=r"[0-9]+",
+    testset=r"[^/]+",
 
 
-def eukaryote_of(testset):
-    return testset.split("__")[0]
+def host_of(testset):
+    exp, host = TESTSETS[testset]
+    return EXPERIMENTS[exp]["hosts"][host]
 
 
 include: "rules/testsets.smk"
-include: "rules/methods/marker_scan.smk"
 include: "rules/evaluate.smk"
+if "marker_scan" in config["methods"]:
+    include: "rules/methods/marker_scan.smk"
+if "human_scan" in config["methods"]:
+    include: "rules/methods/human_scan.smk"
 
 
 rule all:

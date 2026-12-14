@@ -18,6 +18,7 @@ Two reporting modes:
 from __future__ import annotations
 
 import csv
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -71,19 +72,6 @@ def load_hmms(path: str | Path, accessions: set[str] | None = None) -> list:
     if not hmms:
         raise ValueError(f"no HMMs selected from {path}")
     return hmms
-
-
-def _chunks(records, max_bp: int = 50_000_000, max_n: int = 512):
-    """Group FASTA records into chunks for parallel gene calling."""
-    chunk, bp = [], 0
-    for rec in records:
-        chunk.append(rec)
-        bp += len(rec[1])
-        if bp >= max_bp or len(chunk) >= max_n:
-            yield chunk
-            chunk, bp = [], 0
-    if chunk:
-        yield chunk
 
 
 def scan(
@@ -152,29 +140,39 @@ def scan(
     def call_genes(seq: str):
         return finder.find_genes(seq.upper().encode())
 
-    with ThreadPoolExecutor(max_workers=max(1, cpus)) as pool:
-        for chunk in _chunks(read_fasta(fasta)):
-            todo = []
-            for name, seq in chunk:
-                res = ContigResult(contig=name, length=len(seq), status="scanned")
-                contigs[name] = res
-                if name in skip or _strip_version(name) in skip_base:
-                    res.status = "organelle_skipped"
-                elif len(seq) < min_contig_len:
-                    res.status = "too_short"
-                else:
-                    todo.append((name, seq))
-            for (name, _), genes in zip(todo, pool.map(call_genes, [s for _, s in todo])):
-                res = contigs[name]
-                for i, gene in enumerate(genes, 1):
-                    res.n_genes += 1
-                    res.coding_bp += gene.end - gene.begin + 1
-                    gid = f"{name}|g{i}"
-                    genes_meta[gid] = (name, gene.begin, gene.end, gene.strand)
-                    prot = gene.translate().rstrip("*")
-                    batch.append(pyhmmer.easel.TextSequence(name=gid.encode(), sequence=prot).digitize(ALPHABET))
-                if len(batch) >= batch_proteins:
-                    flush()
+    def collect(name: str, genes) -> None:
+        res = contigs[name]
+        for i, gene in enumerate(genes, 1):
+            res.n_genes += 1
+            res.coding_bp += gene.end - gene.begin + 1
+            gid = f"{name}|g{i}"
+            genes_meta[gid] = (name, gene.begin, gene.end, gene.strand)
+            prot = gene.translate().rstrip("*")
+            batch.append(pyhmmer.easel.TextSequence(name=gid.encode(), sequence=prot).digitize(ALPHABET))
+        if len(batch) >= batch_proteins:
+            flush()
+
+    # Contigs are submitted one by one, with at most 2 x cpus in flight, so every
+    # thread stays busy even when a genome consists of a few very large chromosomes.
+    workers = max(1, cpus)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        pending: deque = deque()
+        for name, seq in read_fasta(fasta):
+            res = ContigResult(contig=name, length=len(seq), status="scanned")
+            contigs[name] = res
+            if name in skip or _strip_version(name) in skip_base:
+                res.status = "organelle_skipped"
+                continue
+            if len(seq) < min_contig_len:
+                res.status = "too_short"
+                continue
+            pending.append((name, pool.submit(call_genes, seq)))
+            while len(pending) >= 2 * workers:
+                n, fut = pending.popleft()
+                collect(n, fut.result())
+        while pending:
+            n, fut = pending.popleft()
+            collect(n, fut.result())
     flush()
     return contigs, hits
 

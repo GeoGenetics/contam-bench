@@ -1,7 +1,8 @@
 # contam-bench
 
-Benchmarking and developing lightweight filters that find bacterial contamination
-in eukaryotic genome assemblies, for the GeoGenetics
+Benchmarking and developing lightweight filters that find contamination in
+genome assemblies (bacterial DNA in eukaryotes, human DNA in other genomes),
+for the GeoGenetics
 [DNA reference catalogue](https://github.com/GeoGenetics/dna-reference-catalogue).
 
 The repository has two parts:
@@ -34,7 +35,8 @@ HMMs of bacteria-specific marker genes
 - With `--report-evalue`, every hit down to that E-value is reported, with the
   model's TC and whether the hit passes it (`above_cutoff`). Flags still use
   only passing hits. This is for marker validation.
-- Gene calling runs in parallel over contigs with `--cpus`.
+- Gene calling runs in parallel over contigs with `--cpus` (contigs are handed
+  to the threads one by one, so chromosome-level assemblies also use all threads).
 
 Which markers to use is defined in
 `resources/markers/bac120_organelle_screen.tsv`: all 120 GTDB bac120 markers
@@ -46,9 +48,34 @@ real data (see Roadmap).
 Outputs per assembly: `contigs.tsv` (per contig: status, genes, coding
 density, markers, flag), `hits.tsv` (marker hits) and `genome.tsv` (summary).
 
+### Human DNA screen (`contam-filter human-scan`)
+
+Human DNA is the most common contaminant of non-human assemblies, mostly on
+small contigs and often from high-copy repeats (Breitwieser et al. 2019). The
+contaminant is one known genome, so no database is needed: contigs are aligned
+with minimap2 (Python binding mappy) to the human T2T genome (CHM13), which
+contains the repeat-rich regions missing from GRCh38.
+
+- A contig is flagged when at least `--min-coverage` (default 0.5) of its
+  length aligns at `--min-identity` or more (default 0.95).
+- `--max-contig-len` restricts the screen to small contigs (default: all).
+- Build the index once with `contam-filter index-reference chm13.fa -o human.mmi`
+  (about 8 GB of memory for the human genome) and pass the `.mmi` as `--reference`.
+- Do not run it on primate genomes: they match human because they are related.
+
+Outputs: `contigs.tsv` (aligned bp, coverage, identity, flag), `hits.tsv`
+(all alignments) and `genome.tsv`.
+
 ## Benchmark design
 
-`contam-filter spikein` adds fragments of bacterial genomes to a eukaryotic
+The benchmark config defines **experiments**. Each has host genomes, a pool of
+contaminant genomes, the methods to score and optional spike-in settings, e.g.
+`bacteria_in_eukaryotes` (scored for `marker_scan`) and `human_in_bacteria`
+(scored for `human_scan`). Test assemblies are named
+`{experiment}__{host}__f{fraction}__s{seed}`.
+
+
+`contam-filter spikein` adds fragments of contaminant genomes to a host
 assembly as extra contigs (log-normal lengths; total added length = a chosen
 fraction of the assembly) and writes a truth table. A fraction of 0 gives the
 clean genome, which measures false positives. `contam-filter evaluate` compares a
@@ -82,6 +109,12 @@ Review the resulting panel before committing it. Then:
 ```bash
 snakemake -s workflow/validate.smk --configfile config/validate.yaml -c 8
 ```
+
+On Dandy, run it as a SLURM job (`sbatch workflow/slurm/validate.sbatch`, from
+the repository root with the environment active): shared sandbox nodes can be
+too busy for the large eukaryote scans. NCBI rejects many simultaneous
+`datasets` requests, so the job allows two downloads at a time and retries
+failed jobs.
 
 The workflow downloads TIGRFAM 15.0, the organelle collections and the panel
 genomes (with NCBI `datasets`), scans them and writes `marker_validation.tsv`:
@@ -121,7 +154,7 @@ pip install -e ".[dev]"     # contam-filter + pytest + snakemake
 conda install -c conda-forge ncbi-datasets-cli   # for the marker validation downloads
 ```
 
-Tested with Python 3.13, pyrodigal 3.7, pyhmmer 0.12 and Snakemake 9;
+Tested with Python 3.13, pyrodigal 3.7, pyhmmer 0.12, mappy 2.31 and Snakemake 9;
 `datasets` 18.9.0 installed on Dandy.
 
 ## Quick check on synthetic data
@@ -131,7 +164,8 @@ pytest                                                              # unit tests
 snakemake -s workflow/Snakefile --configfile config/toy.yaml -c 2   # toy benchmark
 ```
 
-The toy benchmark writes `results_toy/evaluation/summary.tsv`. The toy data are
+The toy benchmark (two experiments: bacteria in a eukaryote, "human" in a
+bacterium) writes `results_toy/evaluation/summary.tsv`. The toy data are
 synthetic (random sequences and simulated marker families) and only check that
 the code works, not how well the method performs.
 
@@ -139,8 +173,9 @@ the code works, not how well the method performs.
 
 Not yet tested on real genomes. Steps:
 
-1. Fill `config/eukaryote_panel.tsv` (`genome_id`, `fasta`, `assembly_report`)
-   and `config/contaminants.tsv` (`genome_id`, `fasta`).
+1. Fill the host and contaminant tables of each experiment in
+   `config/config.yaml` (`genome_id`, `fasta`, optional `assembly_report`),
+   and set the path of the human T2T genome under `methods: human_scan`.
 2. Build the marker HMM file from the TIGRFAM and Pfam libraries:
    ```bash
    contam-filter select-hmms TIGRFAMs.HMM Pfam-A.hmm \
@@ -159,5 +194,8 @@ Results go to `outdir` in the config (scratch on Dandy), never into git.
    genes, tmRNA).
 3. Add composition-based methods (GC and tetranucleotide outliers) and
    Tiara; compare and combine them.
-4. Release a tagged version for the catalogue to install, e.g.
+4. Human screen: run `human_in_bacteria` on real bacterial genomes with CHM13,
+   including repeat-rich human fragments.
+5. Adapter, vector and phiX screen.
+6. Release a tagged version for the catalogue to install, e.g.
    `pip install git+https://github.com/GeoGenetics/contam-bench@v0.1.0`.

@@ -7,6 +7,9 @@
 - toy_eukaryote.fa: AT-rich random contigs plus a mitochondrial contig that
   carries a TOY00001 gene (an organelle-encoded marker).
 - toy_eukaryote_assembly_report.txt: NCBI-style report labelling that contig.
+- toy_human.fa: a stand-in for the human genome: random sequence with
+  tandem repeats (a 171-bp unit, like alpha satellite) and interspersed copies
+  of a 300-bp element (like Alu).
 
 Run: python tests/make_toy_data.py
 """
@@ -104,6 +107,18 @@ def main() -> None:
             loc = "Mitochondrion" if name.endswith("mito") else "Chromosome"
             fh.write("\t".join([name, "assembled-molecule", "na", loc, name, "=", "na",
                                 "Primary Assembly", str(len(seq)), "na"]) + "\n")
+    # "Human": its own random generator, so the files above stay the same.
+    hr = random.Random(7)
+    unit = rand_dna(hr, 171, 0.38)
+    alu = rand_dna(hr, 300, 0.52)
+    chroms = []
+    for i in range(1, 4):
+        parts = []
+        for _ in range(30):
+            parts.append(rand_dna(hr, hr.randint(2000, 6000), 0.41))
+            parts.append(alu if hr.random() < 0.7 else unit * hr.randint(10, 40))
+        chroms.append((f"toy_human_chr{i}", "".join(parts)))
+    write_fasta(chroms, OUT / "toy_human.fa")
     print(f"wrote toy data to {OUT}")
 
 

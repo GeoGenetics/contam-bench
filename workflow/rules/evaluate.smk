@@ -13,7 +13,7 @@ rule evaluate:
 rule summary:
     """All methods x test assemblies in one table."""
     input:
-        expand(OUTDIR / "evaluation" / "{method}" / "{testset}.tsv", method=METHODS, testset=TESTSETS),
+        [OUTDIR / "evaluation" / m / f"{t}.tsv" for m, t in PAIRS],
     output:
         OUTDIR / "evaluation" / "summary.tsv",
     run:
