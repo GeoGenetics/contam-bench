@@ -29,6 +29,23 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--cpus", type=int, default=1)
     s.add_argument("-o", "--outdir", required=True)
 
+    u = sub.add_parser("human-scan", help="align contigs to the human genome (not for primates)")
+    u.add_argument("fasta")
+    u.add_argument("--reference", required=True, help="human T2T genome: FASTA or minimap2 index (.mmi)")
+    u.add_argument("--preset", default="asm10", help="minimap2 preset (default asm10)")
+    u.add_argument("--min-identity", type=float, default=0.95)
+    u.add_argument("--min-coverage", type=float, default=0.5, help="fraction of a contig that must align")
+    u.add_argument("--max-contig-len", type=int, default=0, help="only screen contigs up to this length (0 = all)")
+    u.add_argument("--genome", help="genome name for the summary (default: FASTA file name)")
+    u.add_argument("--cpus", type=int, default=1)
+    u.add_argument("-o", "--outdir", required=True)
+
+    x = sub.add_parser("index-reference", help="build a minimap2 index (.mmi) once")
+    x.add_argument("reference")
+    x.add_argument("-o", "--out", required=True)
+    x.add_argument("--preset", default="asm10")
+    x.add_argument("--cpus", type=int, default=3)
+
     k = sub.add_parser("spikein", help="add bacterial fragments to a eukaryotic assembly")
     k.add_argument("eukaryote")
     k.add_argument("contaminants", nargs="+")
@@ -79,6 +96,14 @@ def main(argv: list[str] | None = None) -> int:
         contigs, hits = scan(a.fasta, hmms, a.assembly_report, a.min_contig_len, a.evalue,
                              cpus=a.cpus, report_evalue=a.report_evalue)
         write_outputs(a.outdir, a.genome or Path(a.fasta).name, contigs, hits, a.min_markers)
+    elif a.cmd == "human-scan":
+        from pathlib import Path
+        from .human_scan import scan as hscan, write_outputs as hwrite
+        contigs, hits = hscan(a.fasta, a.reference, a.preset, a.min_identity, a.max_contig_len, a.cpus)
+        hwrite(a.outdir, a.genome or Path(a.fasta).name, contigs, hits, a.min_coverage)
+    elif a.cmd == "index-reference":
+        from .human_scan import build_index
+        build_index(a.reference, a.out, a.preset, a.cpus)
     elif a.cmd == "spikein":
         from .spikein import spike_in
         spike_in(a.eukaryote, a.contaminants, a.out_fasta, a.out_truth, a.fraction,

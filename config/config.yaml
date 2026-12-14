@@ -2,17 +2,26 @@
 #   snakemake -s workflow/Snakefile --configfile config/config.yaml -c 8
 outdir: /projects/caeg/scratch/qct100/contam-bench
 
-# genome_id, fasta, assembly_report (NCBI *_assembly_report.txt; may be empty)
-eukaryote_panel: config/eukaryote_panel.tsv
-# genome_id, fasta
-contaminants: config/contaminants.tsv
-
-spikein:
+spikein:                       # defaults; an experiment can override any of these
   fractions: [0, 0.01, 0.05]   # 0 = clean genome, measures false positives
   seeds: [1]
   median_len: 5000             # median length of added contaminant contigs (bp)
   sigma: 0.8                   # log-normal spread of contig lengths
   min_len: 1000
+
+# Each experiment: host genomes (genome_id, fasta, optional assembly_report),
+# contaminant genomes (genome_id, fasta) and the methods to score.
+experiments:
+  bacteria_in_eukaryotes:
+    hosts: config/eukaryote_panel.tsv
+    contaminants: config/contaminants.tsv
+    methods: [marker_scan]
+  human_in_bacteria:
+    hosts: config/bacteria_hosts.tsv
+    contaminants: config/human.tsv
+    methods: [human_scan]
+    spikein:
+      median_len: 2000         # human contaminants sit mostly on small contigs
 
 methods:
   marker_scan:
@@ -22,4 +31,10 @@ methods:
     recommendation: [keep]
     min_contig_len: 1000
     min_markers: 3             # distinct markers needed to flag a genome
+    threads: 4
+  human_scan:
+    reference: /path/to/chm13v2.0.fa.gz   # human T2T genome; the index is built once
+    preset: asm10
+    min_identity: 0.95
+    min_coverage: 0.5          # fraction of a contig that must align to human
     threads: 4

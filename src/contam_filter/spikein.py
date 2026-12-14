@@ -30,16 +30,18 @@ def spike_in(
     rng = random.Random(seed)
     euk = list(read_fasta(eukaryote_fasta))
     euk_len = sum(len(s) for _, s in euk)
-    pools = [(Path(p).name, "".join(s for _, s in read_fasta(p))) for p in contaminant_fastas]
-    pools = [(n, s) for n, s in pools if len(s) >= min_len]
-    if fraction > 0 and not pools:
-        raise ValueError("no contaminant genome is longer than min_len")
+    # every contaminant sequence of at least min_len, chosen with probability
+    # proportional to its length (whole genomes are not concatenated: human is 3 Gb)
+    records = [(Path(p).name, s) for p in contaminant_fastas for _, s in read_fasta(p) if len(s) >= min_len]
+    if fraction > 0 and not records:
+        raise ValueError("no contaminant sequence is longer than min_len")
+    weights = [len(s) for _, s in records]
 
     target = int(euk_len * fraction)
     added: list[tuple[str, str, str]] = []
     total = 0
     while total < target:
-        source, genome = rng.choice(pools)
+        source, genome = rng.choices(records, weights=weights)[0]
         length = int(rng.lognormvariate(math.log(median_len), sigma))
         length = max(min_len, min(length, len(genome)))
         start = rng.randrange(0, len(genome) - length + 1)
