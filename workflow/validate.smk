@@ -60,20 +60,33 @@ rule download_organelles:
 
 
 rule download_genome:
-    """Genome FASTA and sequence report (organelle labels) via NCBI datasets."""
+    """Genome FASTA and sequence report (organelle labels) via NCBI datasets.
+    NCBI does not include a sequence report for every genome. It is required for
+    eukaryotes (to skip organelle contigs); for bacteria an empty file is written."""
     output:
         fasta=OUT / "genomes" / "{acc}" / "genomic.fna.gz",
         report=OUT / "genomes" / "{acc}" / "sequence_report.jsonl",
     params:
         zipfile=lambda wc: OUT / "genomes" / wc.acc / "download.zip",
+        report_required=lambda wc: int(PANEL[wc.acc]["group"] == "eukaryote"),
     log:
         OUT / "logs" / "download" / "{acc}.log",
     shell:
-        "datasets download genome accession {wildcards.acc} --include genome,seq-report "
-        "--filename {params.zipfile} > {log} 2>&1 && "
-        "unzip -p {params.zipfile} '*_genomic.fna' | gzip > {output.fasta} && "
-        "unzip -p {params.zipfile} '*sequence_report.jsonl' > {output.report} && "
-        "rm {params.zipfile}"
+        """
+        datasets download genome accession {wildcards.acc} --include genome,seq-report \
+            --filename {params.zipfile} > {log} 2>&1
+        unzip -p {params.zipfile} '*_genomic.fna' | gzip > {output.fasta}
+        if unzip -l {params.zipfile} '*sequence_report.jsonl' > /dev/null 2>&1; then
+            unzip -p {params.zipfile} '*sequence_report.jsonl' > {output.report}
+        elif [ {params.report_required} -eq 1 ]; then
+            echo "ERROR: no sequence report for {wildcards.acc}; needed to skip organelle contigs" >> {log}
+            exit 1
+        else
+            echo "no sequence report in the NCBI package; writing an empty one" >> {log}
+            : > {output.report}
+        fi
+        rm {params.zipfile}
+        """
 
 
 rule scan_genome:

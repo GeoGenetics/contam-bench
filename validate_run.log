@@ -1,0 +1,214 @@
+Assuming unrestricted shared filesystem usage.
+
+SNAKEMAKE
+=========
+  Date: 2026-12-14 14:26:48
+  Workflow ID: 89adbab9-9044-4415-b744-80cbfba501b9
+  Platform: Linux-4.18.0-553.180.1.el8_10.x86_64-x86_64-with-glibc2.28
+  Host: dandycomp05fl.unicph.domain
+  User: qct100
+  Snakemake version: 9.27.2
+  Python version: 3.12.16 (main, Oct 26 2026, 11:37:43) [GCC 15.3.0]
+  Command: /maps/projects/caeg/people/qct100/miniforge3/envs/contam-bench/bin/snakemake -s workflow/validate.smk --configfile config/validate.yaml -c 8
+  Snakefile: /maps/projects/caeg/people/qct100/contam-bench/workflow/validate.smk
+  Base directory: /maps/projects/caeg/people/qct100/contam-bench/workflow
+  Run directory: /maps/projects/caeg/people/qct100/contam-bench
+  Working directory: /maps/projects/caeg/people/qct100/contam-bench
+  Config file(s): [PosixPath('/maps/projects/caeg/people/qct100/contam-bench/config/validate.yaml')]
+  Config MD5: 7c82ffa9d9d01d8790d7437cc4ea8145
+
+Building DAG of jobs...
+Using shell: /usr/bin/bash
+Provided cores: 8
+Rules claiming more threads will be scaled down.
+Job stats:
+job                    count
+-------------------  -------
+download_genome           62
+download_organelles        6
+download_tigrfam           1
+select_bac120              1
+scan_genome               62
+scan_organelles            6
+manifest                   1
+validation_report          1
+all                        1
+total                    141
+
+Select jobs to execute...
+Execute 8 jobs...
+
+[Mon Dec 14 14:26:50 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000001735.4/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000001735.4/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_000001735.4.log
+    jobid: 116
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000001735.4/sequence_report.jsonl, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000001735.4/genomic.fna.gz
+    wildcards: acc=GCF_000001735.4
+    resources: tmpdir=/tmp
+[Mon Dec 14 14:26:51 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000017545.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000017545.1/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_000017545.1.log
+    jobid: 96
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000017545.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000017545.1/sequence_report.jsonl
+    wildcards: acc=GCF_000017545.1
+    resources: tmpdir=/tmp
+[Mon Dec 14 14:26:51 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_000011565.2.log
+    jobid: 68
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/sequence_report.jsonl, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/genomic.fna.gz
+    wildcards: acc=GCF_000011565.2
+    resources: tmpdir=/tmp
+[Mon Dec 14 14:26:51 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_033547035.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_033547035.1/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_033547035.1.log
+    jobid: 54
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_033547035.1/sequence_report.jsonl, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_033547035.1/genomic.fna.gz
+    wildcards: acc=GCF_033547035.1
+    resources: tmpdir=/tmp
+[Mon Dec 14 14:26:51 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_014784055.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_014784055.1/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_014784055.1.log
+    jobid: 40
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_014784055.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_014784055.1/sequence_report.jsonl
+    wildcards: acc=GCF_014784055.1
+    resources: tmpdir=/tmp
+[Mon Dec 14 14:26:51 2026]
+localrule download_organelles:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/organelles/plastid.2.2.genomic.fna.gz
+    jobid: 138
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/organelles/plastid.2.2.genomic.fna.gz
+    wildcards: org=plastid.2.2
+    resources: tmpdir=/tmp
+[Mon Dec 14 14:26:51 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_024347355.1.log
+    jobid: 20
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/sequence_report.jsonl
+    wildcards: acc=GCF_024347355.1
+    resources: tmpdir=/tmp
+[Mon Dec 14 14:26:51 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000002765.6/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000002765.6/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_000002765.6.log
+    jobid: 126
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000002765.6/sequence_report.jsonl, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000002765.6/genomic.fna.gz
+    wildcards: acc=GCF_000002765.6
+    resources: tmpdir=/tmp
+Select jobs to execute...
+[Mon Dec 14 14:26:56 2026]
+Finished jobid: 138 (Rule: download_organelles)
+1 of 141 steps (1%) done
+Execute 1 jobs...
+
+[Mon Dec 14 14:26:56 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_025273655.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_025273655.1/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_025273655.1.log
+    jobid: 108
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_025273655.1/sequence_report.jsonl, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_025273655.1/genomic.fna.gz
+    wildcards: acc=GCF_025273655.1
+    resources: tmpdir=/tmp
+Select jobs to execute...
+[Mon Dec 14 14:26:58 2026]
+Finished jobid: 108 (Rule: download_genome)
+2 of 141 steps (1%) done
+Execute 1 jobs...
+
+[Mon Dec 14 14:26:58 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000001215.4/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000001215.4/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_000001215.4.log
+    jobid: 122
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000001215.4/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000001215.4/sequence_report.jsonl
+    wildcards: acc=GCF_000001215.4
+    resources: tmpdir=/tmp
+Select jobs to execute...
+[Mon Dec 14 14:27:02 2026]
+Finished jobid: 54 (Rule: download_genome)
+3 of 141 steps (2%) done
+Execute 1 jobs...
+
+[Mon Dec 14 14:27:02 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_900660675.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_900660675.1/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_900660675.1.log
+    jobid: 94
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_900660675.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_900660675.1/sequence_report.jsonl
+    wildcards: acc=GCF_900660675.1
+    resources: tmpdir=/tmp
+Select jobs to execute...
+[Mon Dec 14 14:27:03 2026]
+Finished jobid: 40 (Rule: download_genome)
+4 of 141 steps (3%) done
+Execute 1 jobs...
+
+[Mon Dec 14 14:27:03 2026]
+localrule download_genome:
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_947251545.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_947251545.1/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_947251545.1.log
+    jobid: 8
+    reason: Missing output files: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_947251545.1/sequence_report.jsonl, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_947251545.1/genomic.fna.gz
+    wildcards: acc=GCF_947251545.1
+    resources: tmpdir=/tmp
+Select jobs to execute...
+caution: filename not matched:  *sequence_report.jsonl
+caution: filename not matched:  *sequence_report.jsonl
+RuleException:
+CalledProcessError in file "/maps/projects/caeg/people/qct100/contam-bench/workflow/validate.smk", line 76:
+Command 'set -euo pipefail;  datasets download genome accession GCF_000011565.2 --include genome,seq-report --filename /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/download.zip > /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_000011565.2.log 2>&1 && unzip -p /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/download.zip '*_genomic.fna' | gzip > /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/genomic.fna.gz && unzip -p /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/download.zip '*sequence_report.jsonl' > /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/sequence_report.jsonl && rm /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/download.zip' returned non-zero exit status 11.
+[Mon Dec 14 14:27:04 2026]
+Error in rule download_genome:
+    message: None
+    jobid: 68
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_000011565.2.log (check log file(s) for error details)
+    shell:
+        datasets download genome accession GCF_000011565.2 --include genome,seq-report --filename /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/download.zip > /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_000011565.2.log 2>&1 && unzip -p /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/download.zip '*_genomic.fna' | gzip > /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/genomic.fna.gz && unzip -p /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/download.zip '*sequence_report.jsonl' > /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/sequence_report.jsonl && rm /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/download.zip
+        (command exited with non-zero exit code)
+RuleException:
+CalledProcessError in file "/maps/projects/caeg/people/qct100/contam-bench/workflow/validate.smk", line 76:
+Command 'set -euo pipefail;  datasets download genome accession GCF_024347355.1 --include genome,seq-report --filename /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/download.zip > /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_024347355.1.log 2>&1 && unzip -p /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/download.zip '*_genomic.fna' | gzip > /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/genomic.fna.gz && unzip -p /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/download.zip '*sequence_report.jsonl' > /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/sequence_report.jsonl && rm /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/download.zip' returned non-zero exit status 11.
+[Mon Dec 14 14:27:04 2026]
+Error in rule download_genome:
+    message: None
+    jobid: 20
+    output: /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/sequence_report.jsonl
+    log: /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_024347355.1.log (check log file(s) for error details)
+    shell:
+        datasets download genome accession GCF_024347355.1 --include genome,seq-report --filename /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/download.zip > /projects/caeg/scratch/qct100/contam-bench/validation/logs/download/GCF_024347355.1.log 2>&1 && unzip -p /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/download.zip '*_genomic.fna' | gzip > /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/genomic.fna.gz && unzip -p /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/download.zip '*sequence_report.jsonl' > /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/sequence_report.jsonl && rm /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/download.zip
+        (command exited with non-zero exit code)
+Removing output files of failed job download_genome since they might be corrupted:
+/projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_000011565.2/sequence_report.jsonl
+Removing output files of failed job download_genome since they might be corrupted:
+/projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/genomic.fna.gz, /projects/caeg/scratch/qct100/contam-bench/validation/genomes/GCF_024347355.1/sequence_report.jsonl
+[Mon Dec 14 14:27:05 2026]
+Finished jobid: 96 (Rule: download_genome)
+5 of 141 steps (4%) done
+[Mon Dec 14 14:27:06 2026]
+Finished jobid: 8 (Rule: download_genome)
+6 of 141 steps (4%) done
+[Mon Dec 14 14:27:08 2026]
+Finished jobid: 94 (Rule: download_genome)
+7 of 141 steps (5%) done
+[Mon Dec 14 14:27:09 2026]
+Finished jobid: 126 (Rule: download_genome)
+8 of 141 steps (6%) done
+[Mon Dec 14 14:27:47 2026]
+Finished jobid: 122 (Rule: download_genome)
+9 of 141 steps (6%) done
+[Mon Dec 14 14:27:50 2026]
+Finished jobid: 116 (Rule: download_genome)
+10 of 141 steps (7%) done
+Shutting down, this might take some time.
+Exiting because a job execution failed. Look above for error messages
+Complete log(s): /maps/projects/caeg/people/qct100/contam-bench/.snakemake/log/2026-12-14T142648.727660.snakemake.log
+Elapsed time: 0:01:01.534587
+WorkflowError:
+At least one job did not complete successfully.
