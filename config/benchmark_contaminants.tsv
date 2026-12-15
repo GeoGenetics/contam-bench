@@ -1,0 +1,53 @@
+group	lineage	accession	organism
+bacteria	Pseudomonadota	GCF_004006175.1	Parasedimentitalea marina
+bacteria	Pseudomonadota	GCF_005144885.1	Phreatobacter stygius
+bacteria	Pseudomonadota	GCF_016653635.2	Skermanella cutis
+bacteria	Pseudomonadota	GCF_049860745.1	Hydrophilobacter chitinilyticus
+bacteria	Pseudomonadota	GCF_000013605.1	Rhodoferax ferrireducens T118
+bacteria	Pseudomonadota	GCF_030505375.1	Pseudomonas kielensis
+bacteria	Pseudomonadota	GCF_027924785.1	Vibrio nigripulchritudo
+bacteria	Pseudomonadota	GCF_036251935.1	Orbus wheelerorum
+bacteria	Bacillota	GCF_012955605.1	Bacillus fonticola
+bacteria	Bacillota	GCF_001702155.1	Secundilactobacillus paracollinoides
+bacteria	Bacillota	GCF_048961765.1	Furfurilactobacillus cerevisiae
+bacteria	Bacillota	GCF_055378955.1	Desulfosporosinus nitroreducens
+bacteria	Bacillota	GCF_042848515.1	Lactonifactor longoviformis
+bacteria	Bacillota	GCF_025151995.1	Ruminococcus gauvreauii
+bacteria	Actinomycetota	GCF_026153355.1	Streptomyces endophytica
+bacteria	Actinomycetota	GCF_003711105.1	Actinoplanes teichomyceticus ATCC 31121
+bacteria	Actinomycetota	GCF_014069875.1	Flaviflexus equikiangi
+bacteria	Bacteroidota	GCF_003991565.1	Butyricimonas faecalis
+bacteria	Bacteroidota	GCF_037478105.1	Flavobacterium ginsenosidimutans
+bacteria	Bacteroidota	GCF_012849055.1	Spirosoma rhododendri
+bacteria	Cyanobacteriota	GCF_000317495.1	Crinalium epipsammum PCC 9333
+bacteria	Cyanobacteriota	GCF_048077055.1	Egbenema bharatensis FJBBOT/2019
+bacteria	Cyanobacteriota	GCF_058172895.1	Aliinostoc maniaoense
+bacteria	Myxococcota	GCF_005144635.2	Polyangium aurulentum
+bacteria	Myxococcota	GCF_002305855.1	Melittangium boletus DSM 14713
+bacteria	Thermodesulfobacteriota	GCF_000012885.1	Syntrophotalea carbinolica DSM 2380
+bacteria	Thermodesulfobacteriota	GCF_000007985.2	Geobacter sulfurreducens PCA
+bacteria	Spirochaetota	GCF_016117655.1	Treponema peruense
+bacteria	Spirochaetota	GCF_003114835.2	Leptospira kobayashii
+bacteria	Spirochaetota	GCF_030437945.2	Borreliella kurtenbachii
+bacteria	Chlamydiota	GCF_019453995.1	Candidatus Rhabdochlamydia oedothoracis
+bacteria	Chlamydiota	GCF_900239945.1	Chlamydia serpentis
+bacteria	Chlamydiota	GCF_988205115.1	Chlamydiota endosymbiont of Cavendaria aureostipes
+bacteria	Planctomycetota	GCF_001956985.1	Paludisphaera borealis
+bacteria	Planctomycetota	GCF_056494125.1	Njordella calcicola
+bacteria	Planctomycetota	GCF_901538265.1	Gemmata massiliana
+bacteria	Deinococcota	GCF_046774955.1	Deinococcus yunweiensis
+bacteria	Deinococcota	GCF_022846375.1	Thermus brockianus
+bacteria	Deinococcota	GCF_000183745.1	Oceanithermus profundus DSM 14977
+bacteria	Campylobacterota	GCF_000259275.1	Helicobacter cetorum MIT 99-5656
+bacteria	Campylobacterota	GCF_004803835.1	Campylobacter californiensis
+bacteria	Campylobacterota	GCF_000186245.1	Nitratifractor salsuginis DSM 16511
+bacteria	Mycoplasmatota	GCF_964030805.1	Spiroplasma endosymbiont of Zeiraphera isertana
+bacteria	Mycoplasmatota	GCF_000008305.1	Mesoplasma florum L1
+bacteria	Mycoplasmatota	GCF_024498255.1	Mycoplasmopsis equigenitalium
+bacteria	Thermotogota	GCF_000016905.1	Thermosipho melanesiensis BI429
+bacteria	Thermotogota	GCF_000255135.1	Marinitoga piezophila KA3
+bacteria	Thermotogota	GCF_041505935.1	Fervidobacterium thailandense
+bacteria	Chloroflexota	GCF_001953175.1	Dehalogenimonas formicexedens
+bacteria	Chloroflexota	GCF_000021945.1	Chloroflexus aggregans DSM 9485
+bacteria	Chloroflexota	GCF_029593895.1	Candidatus Lucifugimonas marina
+bacteria	Candidatus Saccharibacteria	GCF_000392435.1	Saccharimonas aalborgensis (SeqCode)

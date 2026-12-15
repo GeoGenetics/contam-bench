@@ -14,18 +14,36 @@ import csv
 from pathlib import Path
 
 
-def read_table(path):
-    with open(path) as fh:
-        return {r["genome_id"]: r for r in csv.DictReader(fh, delimiter="\t")}
-
-
 OUTDIR = Path(config["outdir"])
+# Genomes given by accession are downloaded here (shared with the validation run,
+# so genomes it already downloaded are reused).
+GENOMES = Path(config.get("genomes_dir", OUTDIR / "genomes"))
+REPORT_REQUIRED = set()  # accessions whose NCBI sequence report must exist (eukaryote hosts)
+
+
+def read_table(path, hosts=False):
+    """genome_id -> row. A row gives either a fasta path (and optionally an
+    assembly_report), or an NCBI accession, which is downloaded into GENOMES."""
+    table = {}
+    with open(path) as fh:
+        for r in csv.DictReader(fh, delimiter="\t"):
+            gid = r.get("genome_id") or r.get("accession")
+            if not r.get("fasta"):
+                acc = r["accession"]
+                r["fasta"] = str(GENOMES / acc / "genomic.fna.gz")
+                r["assembly_report"] = str(GENOMES / acc / "sequence_report.jsonl")
+                if hosts:
+                    REPORT_REQUIRED.add(acc)
+            table[gid] = r
+    return table
+
+
 SPIKE_DEFAULTS = config.get("spikein", {})
 
 EXPERIMENTS = {}
 for name, exp in config["experiments"].items():
     EXPERIMENTS[name] = {
-        "hosts": read_table(exp["hosts"]),
+        "hosts": read_table(exp["hosts"], hosts=True),
         "contaminants": read_table(exp["contaminants"]),
         "methods": exp["methods"],
         "spikein": {**SPIKE_DEFAULTS, **exp.get("spikein", {})},
@@ -53,9 +71,10 @@ def host_of(testset):
     return EXPERIMENTS[exp]["hosts"][host]
 
 
+include: "rules/download.smk"
 include: "rules/testsets.smk"
 include: "rules/evaluate.smk"
-if "marker_scan" in config["methods"]:
+if any(m.startswith("marker_scan") for m in config["methods"]):
     include: "rules/methods/marker_scan.smk"
 if "human_scan" in config["methods"]:
     include: "rules/methods/human_scan.smk"

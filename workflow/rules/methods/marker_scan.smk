@@ -1,4 +1,24 @@
-MS = config["methods"].get("marker_scan", {})
+# Every method whose name starts with "marker_scan" is a variant of the marker
+# scan with its own settings, e.g. marker_scan (core markers) and
+# marker_scan_extended (core + extended). A variant either names an HMM file
+# directly (`hmms`, filtered with `markers_table` + `recommendation`), or an
+# HMM library (`hmm_library`) from which its markers are extracted once.
+
+
+def ms_config(method):
+    return config["methods"][method]
+
+
+def ms_hmms(wc):
+    c = ms_config(wc.method)
+    return c["hmms"] if "hmms" in c else str(OUTDIR / "resources" / f"{wc.method}.hmm")
+
+
+def ms_filter(wc):
+    c = ms_config(wc.method)
+    if "hmms" in c:
+        return f"--markers-table {c['markers_table']} --recommendation {' '.join(c.get('recommendation', ['core']))}"
+    return ""  # the extracted HMM file holds exactly the chosen markers
 
 
 def assembly_report_arg(wc):
@@ -6,28 +26,47 @@ def assembly_report_arg(wc):
     return f"--assembly-report {rep}" if rep else ""
 
 
+rule select_markers:
+    """Extract a variant's marker HMMs from the HMM library (once per variant)."""
+    input:
+        library=lambda wc: ms_config(wc.method)["hmm_library"],
+        table=lambda wc: ms_config(wc.method)["markers_table"],
+    output:
+        OUTDIR / "resources" / "{method}.hmm",
+    wildcard_constraints:
+        method=r"marker_scan[A-Za-z0-9_]*",
+    params:
+        recommendation=lambda wc: " ".join(ms_config(wc.method).get("recommendation", ["core"])),
+    log:
+        OUTDIR / "logs" / "select_markers" / "{method}.log",
+    shell:
+        "contam-filter select-hmms {input.library} --markers-table {input.table} "
+        "--recommendation {params.recommendation} -o {output} 2> {log}"
+
+
 rule marker_scan:
     """Bacterial marker-gene scan (pyrodigal + pyhmmer); organelle contigs skipped."""
     input:
         fasta=OUTDIR / "testsets" / "{testset}.fa",
-        hmms=MS.get("hmms", ""),
-        table=MS.get("markers_table", ""),
+        hmms=ms_hmms,
+        report=lambda wc: [r for r in [host_of(wc.testset).get("assembly_report", "")] if r],
     output:
-        contigs=OUTDIR / "methods" / "marker_scan" / "{testset}" / "contigs.tsv",
-        hits=OUTDIR / "methods" / "marker_scan" / "{testset}" / "hits.tsv",
-        genome=OUTDIR / "methods" / "marker_scan" / "{testset}" / "genome.tsv",
+        contigs=OUTDIR / "methods" / "{method}" / "{testset}" / "contigs.tsv",
+        hits=OUTDIR / "methods" / "{method}" / "{testset}" / "hits.tsv",
+        genome=OUTDIR / "methods" / "{method}" / "{testset}" / "genome.tsv",
+    wildcard_constraints:
+        method=r"marker_scan[A-Za-z0-9_]*",
     params:
         outdir=lambda wc, output: Path(output.contigs).parent,
+        filter=ms_filter,
         report=assembly_report_arg,
-        recommendation=" ".join(MS.get("recommendation", ["core"])),
-        min_contig_len=MS.get("min_contig_len", 1000),
-        min_markers=MS.get("min_markers", 3),
-    threads: MS.get("threads", 1)
+        min_contig_len=lambda wc: ms_config(wc.method).get("min_contig_len", 1000),
+        min_markers=lambda wc: ms_config(wc.method).get("min_markers", 3),
+    threads: lambda wc: ms_config(wc.method).get("threads", 1)
     log:
-        OUTDIR / "logs" / "marker_scan" / "{testset}.log",
+        OUTDIR / "logs" / "{method}" / "{testset}.log",
     shell:
-        "contam-filter scan {input.fasta} --hmms {input.hmms} "
-        "--markers-table {input.table} --recommendation {params.recommendation} "
+        "contam-filter scan {input.fasta} --hmms {input.hmms} {params.filter} "
         "{params.report} --genome {wildcards.testset} "
         "--min-contig-len {params.min_contig_len} --min-markers {params.min_markers} "
         "--cpus {threads} -o {params.outdir} > {log} 2>&1"

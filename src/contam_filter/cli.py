@@ -89,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("-o", "--out", required=True)
     g.add_argument("--limit", default="all", help="summaries fetched per taxon (default: all)")
     g.add_argument("--seed", type=int, default=1, help="seed for the random choice within a taxon")
+    g.add_argument("--exclude", nargs="*", default=[],
+                   help="panel tables (with an accession column) whose genomes must not be picked")
 
     a = p.parse_args(argv)
 
@@ -134,7 +136,12 @@ def main(argv: list[str] | None = None) -> int:
             write_tsv(long_rows, a.hits_out, ["group", "lineage", "genome", *HIT_COLUMNS])
     elif a.cmd == "pick-genomes":
         from .ncbi import pick
-        pick(a.request, a.out, a.limit, a.seed)
+        import csv as _csv
+        excl = set()
+        for f in a.exclude:
+            with open(f) as fh:
+                excl |= {r["accession"] for r in _csv.DictReader(fh, delimiter="\t")}
+        pick(a.request, a.out, a.limit, a.seed, exclude=excl)
     return 0
 
 

@@ -53,7 +53,9 @@ def _genus(name: str) -> str:
 
 
 def pick(request: str | Path, out: str | Path, limit: str = "all", seed: int = 1,
-         runner: Runner = _run) -> list[dict]:
+         runner: Runner = _run, exclude: set[str] | None = None) -> list[dict]:
+    """exclude: accessions not to pick (e.g. genomes already used to validate markers)."""
+    skip = {a.split(".")[0] for a in (exclude or set())}
     with open(request) as fh:
         wanted = list(csv.DictReader(fh, delimiter="\t"))
     rows: list[dict] = []
@@ -72,7 +74,7 @@ def pick(request: str | Path, out: str | Path, limit: str = "all", seed: int = 1
         for rec in recs:
             acc, org = rec.get("accession", ""), _organism(rec)
             g = _genus(org)
-            if not acc or g in genera:
+            if not acc or g in genera or acc.split(".")[0] in skip:
                 continue
             chosen.append({"group": group, "lineage": lineage, "accession": acc, "organism": org})
             genera.add(g)
