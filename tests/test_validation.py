@@ -67,7 +67,7 @@ def test_validation_report(tmp_path):
         f"eukaryote\ttoy_euk\teuk\t{e[0]}\t{e[1]}\n"
         f"organelle\tmito\tmito\t{o[0]}\t{o[1]}\n"
     )
-    rows, long_rows = build_report(manifest, HMMS, DATA / "toy_markers_table.tsv")
+    rows, long_rows, presence = build_report(manifest, HMMS, DATA / "toy_markers_table.tsv")
     by = {r["marker_id"]: r for r in rows}
     assert by["TOY00001"]["suggested"] == "drop"            # carried by the "mitochondrion"
     assert by["TOY00001"]["organelle_hit"] == 1
@@ -75,6 +75,13 @@ def test_validation_report(tmp_path):
         assert by[m]["suggested"] == "keep" and by[m]["sensitivity"] == 1.0
     assert by["TOY00005"]["curated"] == "drop"              # curated call is shown alongside
     assert {r["group"] for r in long_rows} == {"bacteria", "organelle"}
+    assert presence[0]["markers_found"] == 5 and by["TOY00002"]["bacteria_missing"] == ""
+    # an excluded organelle record no longer counts against the marker
+    rows, _, _ = build_report(manifest, HMMS, DATA / "toy_markers_table.tsv",
+                              exclude_organelles={"toy_euk_mito"})
+    by = {r["marker_id"]: r for r in rows}
+    assert by["TOY00001"]["suggested"] == "keep"
+    assert by["TOY00001"]["excluded_organelle_hit"] == "toy_euk_mito"
 
 
 def test_pick_genomes_spreads_genera(tmp_path):

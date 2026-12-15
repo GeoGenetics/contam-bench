@@ -78,6 +78,9 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--min-margin", type=float, default=0.2)
     v.add_argument("-o", "--out", required=True)
     v.add_argument("--hits-out", help="also write all hits in one long table")
+    v.add_argument("--presence-out", help="also write a bacteria x marker presence table")
+    v.add_argument("--exclude-organelle", nargs="*", default=[],
+                   help="organelle records whose hits do not count against markers")
 
     g = sub.add_parser("pick-genomes", help="choose panel genomes with NCBI datasets")
     g.add_argument("request", help="TSV: group, lineage, query, n, level")
@@ -119,9 +122,12 @@ def main(argv: list[str] | None = None) -> int:
     elif a.cmd == "validate-report":
         from .marker_scan import HIT_COLUMNS
         from .validation import build_report, write_tsv
-        rows, long_rows = build_report(a.manifest, a.hmms, a.markers_table,
-                                       a.min_sensitivity, a.min_margin)
+        rows, long_rows, presence = build_report(a.manifest, a.hmms, a.markers_table,
+                                                 a.min_sensitivity, a.min_margin,
+                                                 set(a.exclude_organelle))
         write_tsv(rows, a.out)
+        if a.presence_out:
+            write_tsv(presence, a.presence_out)
         if a.hits_out:
             write_tsv(long_rows, a.hits_out, ["group", "lineage", "genome", *HIT_COLUMNS])
     elif a.cmd == "pick-genomes":

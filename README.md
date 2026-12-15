@@ -121,11 +121,19 @@ genomes (with NCBI `datasets`), scans them and writes `marker_validation.tsv`:
 per marker the trusted cutoff, sensitivity in bacteria, organelle genomes with
 a passing hit, the highest eukaryotic score and its lineage, the margin below
 the cutoff, the curated recommendation and a suggested one. `all_hits.tsv`
-holds every hit for plotting score distributions.
+holds every hit for plotting score distributions, and `bacteria_presence.tsv`
+shows which bacterial genome has which marker (reduced genomes of endosymbionts
+lack some markers, which lowers sensitivity without the HMM being at fault).
+
+Organelle records listed under `organelle_exclude` in the config do not count
+against markers; their hits are shown in `excluded_organelle_hit`. Currently
+this is only the *Paulinella micropora* chromatophore (NC_039737.1), filed by
+RefSeq as a plastid but a recent endosymbiont that still carries most
+bacterial genes.
 
 Suggested recommendations: `drop` (passes the cutoff in an organelle genome or
 in two or more eukaryotic lineages), `lineage_specific:<lineage>`,
-`low_sensitivity` (found in fewer than 95% of bacteria), `check` (a eukaryotic
+`low_sensitivity` (found in fewer than 85% of bacteria), `check` (a eukaryotic
 homolog within 20% of the cutoff) or `keep`. Thresholds are set in the config.
 
 Tested on synthetic data only (unit tests, and the workflow run on toy files
