@@ -1,6 +1,9 @@
 # Real benchmark on Dandy. Large outputs go to scratch, never into git.
-#   snakemake -s workflow/Snakefile --configfile config/config.yaml -c 8
-outdir: /projects/caeg/scratch/qct100/contam-bench
+#   snakemake -s workflow/Snakefile --configfile config/config.yaml -c 32 --resources ncbi=2
+outdir: /projects/caeg/scratch/qct100/contam-bench/benchmark
+# Genomes given by accession are downloaded here; shared with the marker
+# validation, so the genomes it downloaded are reused.
+genomes_dir: /projects/caeg/scratch/qct100/contam-bench/validation/genomes
 
 spikein:                       # defaults; an experiment can override any of these
   fractions: [0, 0.01, 0.05]   # 0 = clean genome, measures false positives
@@ -9,13 +12,14 @@ spikein:                       # defaults; an experiment can override any of the
   sigma: 0.8                   # log-normal spread of contig lengths
   min_len: 1000
 
-# Each experiment: host genomes (genome_id, fasta, optional assembly_report),
-# contaminant genomes (genome_id, fasta) and the methods to score.
+# Each experiment: host genomes and contaminant genomes, each given either by
+# NCBI accession (column `accession`) or by file (columns genome_id, fasta,
+# optional assembly_report), and the methods to score.
 experiments:
   bacteria_in_eukaryotes:
     hosts: config/eukaryote_panel.tsv
-    contaminants: config/contaminants.tsv
-    methods: [marker_scan]
+    contaminants: config/benchmark_contaminants.tsv   # made with pick-genomes, see README
+    methods: [marker_scan, marker_scan_extended]
   human_in_bacteria:
     hosts: config/bacteria_hosts.tsv
     contaminants: config/human.tsv
@@ -24,14 +28,20 @@ experiments:
       median_len: 2000         # human contaminants sit mostly on small contigs
 
 methods:
-  marker_scan:
-    # HMM file with the marker profiles (TIGRFAM/Pfam); see README
-    hmms: resources/markers/markers.hmm
+  marker_scan:                 # core markers (default for all genomes)
+    hmm_library: /projects/caeg/scratch/qct100/contam-bench/validation/resources/TIGRFAMs_15.0_HMM.LIB.gz
     markers_table: resources/markers/bac120_organelle_screen.tsv
-    recommendation: [core]     # core everywhere; add extended for non-plant hosts
+    recommendation: [core]
     min_contig_len: 1000
     min_markers: 3             # distinct markers needed to flag a genome
-    threads: 4
+    threads: 8
+  marker_scan_extended:        # core + extended markers
+    hmm_library: /projects/caeg/scratch/qct100/contam-bench/validation/resources/TIGRFAMs_15.0_HMM.LIB.gz
+    markers_table: resources/markers/bac120_organelle_screen.tsv
+    recommendation: [core, extended]
+    min_contig_len: 1000
+    min_markers: 3
+    threads: 8
   human_scan:
     reference: /path/to/chm13v2.0.fa.gz   # human T2T genome; the index is built once
     preset: asm10

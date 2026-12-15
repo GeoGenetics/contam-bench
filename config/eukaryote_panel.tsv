@@ -1,1 +1,9 @@
-genome_id	fasta	assembly_report
+genome_id	accession	lineage	organism
+GCF_009914755.1	GCF_009914755.1	vertebrate	Homo sapiens
+GCF_000001735.4	GCF_000001735.4	plant	Arabidopsis thaliana
+GCF_059467195.1	GCF_059467195.1	moss	Physcomitrium patens
+GCF_000002595.2	GCF_000002595.2	green_alga	Chlamydomonas reinhardtii
+GCF_000001215.4	GCF_000001215.4	insect	Drosophila melanogaster
+GCF_000146045.2	GCF_000146045.2	fungus	Saccharomyces cerevisiae S288C
+GCF_000002765.6	GCF_000002765.6	apicomplexa	Plasmodium falciparum 3D7
+GCA_040182635.1	GCA_040182635.1	mammal	Pantholops hodgsonii

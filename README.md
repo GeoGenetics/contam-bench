@@ -190,20 +190,29 @@ the code works, not how well the method performs.
 
 ## Running on real data
 
-Not yet tested on real genomes. Steps:
+The real benchmark (`config/config.yaml`) runs on Dandy after the marker
+validation, whose downloaded genomes and TIGRFAM library it reuses.
 
-1. Fill the host and contaminant tables of each experiment in
-   `config/config.yaml` (`genome_id`, `fasta`, optional `assembly_report`),
-   and set the path of the human T2T genome under `methods: human_scan`.
-2. Build the marker HMM file from the TIGRFAM and Pfam libraries:
+1. Choose the contaminant genomes: bacteria from the same groups as the
+   validation panel, but none of the genomes used to validate the markers:
    ```bash
-   contam-filter select-hmms TIGRFAMs.HMM Pfam-A.hmm \
-       --markers-table resources/markers/bac120_organelle_screen.tsv \
-       --recommendation core extended -o resources/markers/markers.hmm
+   contam-filter pick-genomes config/benchmark_contaminant_request.tsv --seed 2 \
+       --exclude config/validation_panel.tsv -o config/benchmark_contaminants.tsv
    ```
-3. `snakemake -s workflow/Snakefile --configfile config/config.yaml -c 8`
+   Review the table, then commit it.
+2. Run (two downloads at a time, as NCBI rejects more):
+   ```bash
+   snakemake -s workflow/Snakefile --configfile config/config.yaml -c 32 --resources ncbi=2
+   ```
 
-Results go to `outdir` in the config (scratch on Dandy), never into git.
+Hosts and contaminants can be given by NCBI accession (downloaded into
+`genomes_dir`, with the sequence report required for hosts) or by file. Each
+method whose name starts with `marker_scan` is a variant with its own markers,
+extracted once from `hmm_library` (here `marker_scan`: core;
+`marker_scan_extended`: core + extended). `summary.tsv` reports precision and
+recall per test assembly, and recall of contaminant contigs by length
+(`recall_lt3kb`, `recall_3to10kb`, `recall_ge10kb`). Results go to `outdir`
+(scratch on Dandy), never into git.
 
 ## Roadmap
 
