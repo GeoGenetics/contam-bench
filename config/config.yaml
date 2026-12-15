@@ -28,7 +28,7 @@ methods:
     # HMM file with the marker profiles (TIGRFAM/Pfam); see README
     hmms: resources/markers/markers.hmm
     markers_table: resources/markers/bac120_organelle_screen.tsv
-    recommendation: [keep]
+    recommendation: [core]     # core everywhere; add extended for non-plant hosts
     min_contig_len: 1000
     min_markers: 3             # distinct markers needed to flag a genome
     threads: 4

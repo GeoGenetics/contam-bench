@@ -19,7 +19,7 @@ rule marker_scan:
     params:
         outdir=lambda wc, output: Path(output.contigs).parent,
         report=assembly_report_arg,
-        recommendation=" ".join(MS.get("recommendation", ["keep"])),
+        recommendation=" ".join(MS.get("recommendation", ["core"])),
         min_contig_len=MS.get("min_contig_len", 1000),
         min_markers=MS.get("min_markers", 3),
     threads: MS.get("threads", 1)

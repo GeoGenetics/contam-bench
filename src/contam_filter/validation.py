@@ -113,7 +113,7 @@ def build_report(manifest: str | Path, hmms_path: str | Path, markers_table: str
         rows.append({
             "marker_id": mk,
             "gene": info.get(mk, {}).get("gene", ""),
-            "curated": info.get(mk, {}).get("recommendation", ""),
+            "current": info.get(mk, {}).get("recommendation", ""),
             "suggested": suggestion,
             "reason": reason,
             "tc": "" if t is None else round(t, 2),

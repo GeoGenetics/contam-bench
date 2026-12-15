@@ -73,7 +73,7 @@ def test_validation_report(tmp_path):
     assert by["TOY00001"]["organelle_hit"] == 1
     for m in ("TOY00002", "TOY00003", "TOY00004", "TOY00005"):
         assert by[m]["suggested"] == "keep" and by[m]["sensitivity"] == 1.0
-    assert by["TOY00005"]["curated"] == "drop"              # curated call is shown alongside
+    assert by["TOY00005"]["current"] == "drop"              # the table's current call is shown alongside
     assert {r["group"] for r in long_rows} == {"bacteria", "organelle"}
     assert presence[0]["markers_found"] == 5 and by["TOY00002"]["bacteria_missing"] == ""
     # an excluded organelle record no longer counts against the marker
