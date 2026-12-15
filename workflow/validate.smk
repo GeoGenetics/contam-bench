@@ -47,7 +47,7 @@ rule select_bac120:
         OUT / "logs" / "select_bac120.log",
     shell:
         "contam-filter select-hmms {input.library} --markers-table {input.table} "
-        "--recommendation keep check drop -o {output} 2> {log}"
+        "--recommendation all -o {output} 2> {log}"
 
 
 rule download_organelles:

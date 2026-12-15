@@ -9,9 +9,10 @@ import pyhmmer
 
 
 def marker_accessions(table: str | Path, recommendations: set[str]) -> set[str]:
+    """Markers whose `recommendation` is in `recommendations`; "all" selects every marker."""
     with open(table) as fh:
         return {r["marker_id"] for r in csv.DictReader(fh, delimiter="\t")
-                if r["recommendation"] in recommendations}
+                if "all" in recommendations or r["recommendation"] in recommendations}
 
 
 def select_hmms(libraries: list[str | Path], accessions: set[str], out: str | Path) -> list[str]:

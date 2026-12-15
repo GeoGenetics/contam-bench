@@ -39,11 +39,22 @@ HMMs of bacteria-specific marker genes
   to the threads one by one, so chromosome-level assemblies also use all threads).
 
 Which markers to use is defined in
-`resources/markers/bac120_organelle_screen.tsv`: all 120 GTDB bac120 markers
-classified as `keep`, `check` or `drop` according to whether they are encoded
-in organelle genomes or have homologs in eukaryotic nuclear genomes. This
-classification is curated from the literature and still has to be validated on
-real data (see Roadmap).
+`resources/markers/bac120_organelle_screen.tsv`, from the marker validation of
+December 2026 (54 bacteria, 8 eukaryotes, 33,449 organelle genomes; column
+`validation_2026_12` holds the measurements, `curated` the earlier
+literature-based call):
+
+- `core` (17): no passing hit in any organelle genome (the *Paulinella*
+  chromatophore excluded) or eukaryote, and eukaryotic homologs, where any,
+  below 20% of the trusted cutoff. Used by default.
+- `extended` (6: gyrA, polA, ftsZ, recA, murD, mraY): clean, but plant, moss or
+  *Plasmodium* homologs reach 36–52% of the cutoff. Not yet used for plants and
+  algae.
+- `drop` (97): organelle-encoded, passing in eukaryotes, too close to the
+  cutoff, or not validated (the six Pfam markers).
+
+Biological edge cases found so far (gene-rich organelles, nuclear genes of
+bacterial origin, bacteria with few markers) are kept in a separate log.
 
 Outputs per assembly: `contigs.tsv` (per contig: status, genes, coding
 density, markers, flag), `hits.tsv` (marker hits) and `genome.tsv` (summary).
@@ -120,7 +131,7 @@ The workflow downloads TIGRFAM 15.0, the organelle collections and the panel
 genomes (with NCBI `datasets`), scans them and writes `marker_validation.tsv`:
 per marker the trusted cutoff, sensitivity in bacteria, organelle genomes with
 a passing hit, the highest eukaryotic score and its lineage, the margin below
-the cutoff, the curated recommendation and a suggested one. `all_hits.tsv`
+the cutoff, the table's current recommendation and a suggested one. `all_hits.tsv`
 holds every hit for plotting score distributions, and `bacteria_presence.tsv`
 shows which bacterial genome has which marker (reduced genomes of endosymbionts
 lack some markers, which lowers sensitivity without the HMM being at fault).
@@ -188,7 +199,7 @@ Not yet tested on real genomes. Steps:
    ```bash
    contam-filter select-hmms TIGRFAMs.HMM Pfam-A.hmm \
        --markers-table resources/markers/bac120_organelle_screen.tsv \
-       --recommendation keep -o resources/markers/markers.hmm
+       --recommendation core extended -o resources/markers/markers.hmm
    ```
 3. `snakemake -s workflow/Snakefile --configfile config/config.yaml -c 8`
 
@@ -196,8 +207,8 @@ Results go to `outdir` in the config (scratch on Dandy), never into git.
 
 ## Roadmap
 
-1. Validate the marker table (workflow written, see above): run it on Dandy and
-   update `bac120_organelle_screen.tsv` from the results.
+1. Validate the marker table: done (December 2026), see Methods. Next: check
+   the extended markers on PhyloNorway plant genomes.
 2. Add bacteria-specific markers outside bac120 (e.g. dnaB, mur genes, lpx
    genes, tmRNA).
 3. Add composition-based methods (GC and tetranucleotide outliers) and

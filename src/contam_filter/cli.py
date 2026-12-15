@@ -17,7 +17,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("fasta")
     s.add_argument("--hmms", required=True, help="HMM file with marker profiles")
     s.add_argument("--markers-table", help="curated table; restricts HMMs to --recommendation")
-    s.add_argument("--recommendation", nargs="+", default=["keep"])
+    s.add_argument("--recommendation", nargs="+", default=["core"],
+                   help="marker tiers to use from --markers-table (core, extended, drop, all)")
     s.add_argument("--assembly-report", help="NCBI *_assembly_report.txt (organelle labels)")
     s.add_argument("--genome", help="genome name for the summary (default: FASTA file name)")
     s.add_argument("--min-contig-len", type=int, default=1000)
@@ -67,7 +68,8 @@ def main(argv: list[str] | None = None) -> int:
     h = sub.add_parser("select-hmms", help="extract marker HMMs from HMM libraries")
     h.add_argument("libraries", nargs="+")
     h.add_argument("--markers-table", required=True)
-    h.add_argument("--recommendation", nargs="+", default=["keep"])
+    h.add_argument("--recommendation", nargs="+", default=["core"],
+                   help="marker tiers to extract (core, extended, drop, all)")
     h.add_argument("-o", "--out", required=True)
 
     v = sub.add_parser("validate-report", help="per-marker validation table from scans")
