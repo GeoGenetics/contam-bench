@@ -139,13 +139,13 @@ rule manifest:
         OUT / "manifest.tsv",
     run:
         with open(output[0], "w") as fh:
-            fh.write("group\tlineage\tgenome\thits\tcontigs\n")
+            fh.write("group\tlineage\tgenome\thits\tcontigs\torganism\n")
             for acc, r in PANEL.items():
                 d = OUT / "scans" / acc
-                fh.write(f"{r['group']}\t{r['lineage']}\t{acc}\t{d / 'hits.tsv'}\t{d / 'contigs.tsv'}\n")
+                fh.write(f"{r['group']}\t{r['lineage']}\t{acc}\t{d / 'hits.tsv'}\t{d / 'contigs.tsv'}\t{r['organism']}\n")
             for org in ORGANELLE_URLS:
                 d = OUT / "scans" / f"organelle_{org}"
-                fh.write(f"organelle\t{org}\t{org}\t{d / 'hits.tsv'}\t{d / 'contigs.tsv'}\n")
+                fh.write(f"organelle\t{org}\t{org}\t{d / 'hits.tsv'}\t{d / 'contigs.tsv'}\t\n")
 
 
 rule validation_report:
@@ -156,10 +156,13 @@ rule validation_report:
     output:
         report=OUT / "marker_validation.tsv",
         hits=OUT / "all_hits.tsv",
+        presence=OUT / "bacteria_presence.tsv",
     params:
         min_sens=config.get("min_sensitivity", 0.95),
         min_margin=config.get("min_margin", 0.2),
+        exclude=" ".join(config.get("organelle_exclude", [])),
     shell:
         "contam-filter validate-report --manifest {input.manifest} --hmms {input.hmms} "
         "--markers-table {input.table} --min-sensitivity {params.min_sens} "
-        "--min-margin {params.min_margin} -o {output.report} --hits-out {output.hits}"
+        "--min-margin {params.min_margin} --exclude-organelle {params.exclude} "
+        "-o {output.report} --hits-out {output.hits} --presence-out {output.presence}"

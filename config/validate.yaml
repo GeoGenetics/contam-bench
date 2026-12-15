@@ -19,10 +19,17 @@ organelle_urls:
   - https://ftp.ncbi.nlm.nih.gov/refseq/release/plastid/plastid.2.2.genomic.fna.gz
   - https://ftp.ncbi.nlm.nih.gov/refseq/release/plastid/plastid.3.1.genomic.fna.gz
 
+# Organelle records whose hits do not count against markers (reported separately):
+# NC_039737.1  Paulinella micropora chromatophore (filed as "plastid"): a cyanobacterium
+#              taken up ~100 million years ago that still carries most bacterial genes.
+organelle_exclude:
+  - NC_039737.1
+
 report_evalue: 1e-5      # report hits down to this E-value, with each model's trusted cutoff
 min_contig_len: 1000
 threads: 8
 
 # Suggested-recommendation thresholds
-min_sensitivity: 0.95    # fraction of bacterial genomes with a passing hit
+min_sensitivity: 0.85    # fraction of bacterial genomes with a passing hit (reduced
+                         # genomes of endosymbionts lack some markers)
 min_margin: 0.2          # highest eukaryotic score must be at least 20% below the cutoff
