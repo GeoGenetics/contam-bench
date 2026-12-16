@@ -9,7 +9,10 @@ panel, a broad eukaryote panel (made once with
 `contam-filter pick-genomes config/eukaryote_screen_request.tsv --annotated`,
 then committed) and all RefSeq mitochondrion and plastid proteins. Pfam is
 first screened against the bacteria; only families passing in at least one
-bacterium are screened against eukaryotes and organelles.
+bacterium are screened against eukaryotes and organelles. Panel eukaryotes
+whose proteins carry 3 or more core bac120 markers are contaminated and left
+out (report/panel_qc.tsv); report/rarefaction.tsv shows whether more
+eukaryote genomes would still remove families.
 """
 
 import csv
@@ -144,6 +147,39 @@ rule screen_eukaryote:
         "--cpus {threads} -o {params.outdir} > {log} 2>&1"
 
 
+rule core_marker_hmms:
+    """The 17 core bac120 markers (TIGRFAM, trusted cutoffs) for panel quality control."""
+    input:
+        library=config["tigrfam_library"],
+        table=config["markers_table"],
+    output:
+        OUT / "resources" / "core_markers.hmm",
+    log:
+        OUT / "logs" / "core_marker_hmms.log",
+    shell:
+        "contam-filter select-hmms {input.library} --markers-table {input.table} "
+        "--recommendation core -o {output} 2> {log}"
+
+
+rule qc_eukaryote:
+    """Core markers in a panel eukaryote's proteins: 3 or more distinct markers
+    mean bacterial contamination in that genome, which would wrongly remove
+    bacteria-only families (seen for Ectocarpus and Sphagnum, December 2026)."""
+    input:
+        faa=PROTEINS / "{acc}.faa.gz",
+        hmms=OUT / "resources" / "core_markers.hmm",
+    output:
+        OUT / "screens" / "qc" / "{acc}" / "families.tsv",
+    params:
+        outdir=lambda wc, output: Path(output[0]).parent,
+    threads: 2
+    log:
+        OUT / "logs" / "screen" / "qc_{acc}.log",
+    shell:
+        "contam-filter family-screen {input.faa} --hmms {input.hmms} --cutoff trusted "
+        "--evalue {config[evalue]} --cpus {threads} -o {params.outdir} > {log} 2>&1"
+
+
 rule screen_organelles:
     input:
         faa=OUT / "organelles" / "{kind}.protein.faa.gz",
@@ -166,12 +202,15 @@ rule family_report:
         expand(OUT / "screens" / "bacteria" / "{acc}" / "families.tsv", acc=BACTERIA),
         expand(OUT / "screens" / "eukaryotes" / "{acc}" / "families.tsv", acc=EUKARYOTES),
         expand(OUT / "screens" / "organelles" / "{kind}" / "families.tsv", kind=ORGANELLES),
+        expand(OUT / "screens" / "qc" / "{acc}" / "families.tsv", acc=EUKARYOTES),
         bacteria_panel=config["bacteria_panel"],
         eukaryote_panel=config["eukaryote_panel"],
     output:
         OUT / "report" / "families.tsv",
         OUT / "report" / "bacteria_only.tsv",
         OUT / "report" / "coverage.tsv",
+        OUT / "report" / "panel_qc.tsv",
+        OUT / "report" / "rarefaction.tsv",
         summary=OUT / "report" / "summary.txt",
     params:
         outdir=lambda wc, output: Path(output[0]).parent,
@@ -181,4 +220,5 @@ rule family_report:
         "--eukaryote-panel {input.eukaryote_panel} --screens {OUT}/screens "
         "--organelles {ORGANELLES} --exclude-organism {params.exclude} "
         "--min-bacteria-fraction {config[min_bacteria_fraction]} --min-margin {config[min_margin]} "
+        "--qc-screens {OUT}/screens/qc --qc-min-markers {config[qc_min_markers]} "
         "-o {params.outdir} > {output.summary}"

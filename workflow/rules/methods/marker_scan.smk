@@ -3,6 +3,8 @@
 # marker_scan_extended (core + extended). A variant either names an HMM file
 # directly (`hmms`, filtered with `markers_table` + `recommendation`), or an
 # HMM library (`hmm_library`) from which its markers are extracted once.
+# `cutoff: gathering` is for Pfam families (e.g. the bacteria-only families of
+# workflow/families.smk); TIGRFAM markers use the default, trusted.
 
 
 def ms_config(method):
@@ -70,11 +72,12 @@ rule marker_scan:
         min_contig_len=lambda wc: ms_config(wc.method).get("min_contig_len", 1000),
         min_markers=lambda wc: ms_config(wc.method).get("min_markers", 3),
         te=lambda wc, input: f"--transposon-hmms {input.transposons[0]}" if input.transposons else "",
+        cutoff=lambda wc: ms_config(wc.method).get("cutoff", "trusted"),
     threads: lambda wc: ms_config(wc.method).get("threads", 1)
     log:
         OUTDIR / "logs" / "{method}" / "{testset}.log",
     shell:
         "contam-filter scan {input.fasta} --hmms {input.hmms} {params.filter} "
-        "{params.report} {params.te} --genome {wildcards.testset} "
+        "{params.report} {params.te} --cutoff {params.cutoff} --genome {wildcards.testset} "
         "--min-contig-len {params.min_contig_len} --min-markers {params.min_markers} "
         "--cpus {threads} -o {params.outdir} > {log} 2>&1"

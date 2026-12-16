@@ -69,6 +69,14 @@ amount of bacterial DNA (roughly 250 kb or more), not the percentage: 1% of
 yeast or Plasmodium was missed. Core + extended markers give ~30% more recall
 than core alone, still without false positives.
 
+### Known contaminated assemblies (`resources/contaminated_assemblies.tsv`)
+
+One row per assembly found to be contaminated, by us or in the literature:
+accession, organism, source, contaminant, evidence, extent, when and how it was
+found, reference and handling. Meant to be read by the catalogue pipeline (as
+an exclusion or cleaning list); the biology behind each case is in the
+edge-case document. Add a row whenever a method or a paper finds a new case.
+
 ### Bacteria-only protein families (`workflow/families.smk`)
 
 The 23 markers are phylogenetic markers: universal and single-copy, so a
@@ -85,6 +93,25 @@ protein sets:
 3. `family-report`: a family is kept when it passes in at least 5% of the
    bacteria, in no eukaryote and no organelle (Paulinella excluded), and its
    best eukaryote and organelle scores stay below 80% of its cutoff.
+
+Panel quality control: before the report, the 17 core bac120 markers are
+searched in each panel eukaryote's proteins (trusted cutoffs); a genome with 3
+or more distinct core markers carries bacterial contamination and is left out
+(`report/panel_qc.tsv`). In the first run (December 2026) the brown alga
+*Ectocarpus* sp. (GCA_964200275.2) alone removed 1,386 families (DNA
+polymerase III beta, NusA, RuvA/B, PriA...) and the moss *Sphagnum balticum*
+(GCA_965153435.1) 107 (DnaA, ParB, FliD...); without them 2,655 families are
+kept and median coverage rises from 6.7% to 14.7%.
+
+`report/rarefaction.tsv`: families that would be kept after k eukaryotes in
+random order (20 orders). A curve still falling at the full panel means more
+eukaryote genomes would still find eukaryotic homologs.
+
+The kept families are scanned on DNA as `marker_scan_families` (Pfam,
+`cutoff: gathering`): on the calibration assemblies for false positives (the 8
+hosts were left out of the screen) and on the benchmark for recall (its 52
+contaminants were not used to choose the families). Recall on the calibration
+contaminants is optimistic, since the families were chosen on those bacteria.
 
 Outputs (`report/`): `families.tsv` (every family with its decision:
 keep, eukaryote, organelle, near_cutoff, rare_in_bacteria), `bacteria_only.tsv`

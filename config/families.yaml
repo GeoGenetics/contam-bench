@@ -9,6 +9,11 @@ pfam_url: https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam-A.hmm.gz
 organelles: [mitochondrion, plastid]
 organelle_exclude_organisms: [Paulinella]   # chromatophore filed as plastid (edge-case document)
 
+# panel quality control: core bac120 markers (TIGRFAM, from the marker validation run)
+tigrfam_library: /projects/caeg/scratch/qct100/contam-bench/validation/resources/TIGRFAMs_15.0_HMM.LIB.gz
+markers_table: resources/markers/bac120_organelle_screen.tsv
+qc_min_markers: 3            # eukaryotes with this many distinct core markers are left out
+
 evalue: 1e-5                 # hits reported down to this E-value, to measure margins below the cutoff
 min_bacteria_fraction: 0.05  # keep families passing in at least 5% of the bacteria
 min_margin: 0.2              # best eukaryote / organelle score must stay below 80% of the cutoff

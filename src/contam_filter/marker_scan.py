@@ -183,14 +183,24 @@ def scan(
     cpus: int = 1,
     report_evalue: float | None = None,
     te_hmms: list | None = None,
+    cutoff: str = "trusted",
 ) -> tuple[dict[str, ContigResult], list[dict]]:
     """Scan one assembly. Returns per-contig results and a list of marker hits
     (best marker per predicted gene). te_hmms: transposon HMMs (with gathering
-    cutoffs) whose genes are left out of the *_no_te and operon features."""
+    cutoffs) whose genes are left out of the *_no_te and operon features.
+    cutoff: which curated bit-score cutoff of the marker HMMs decides a hit:
+    "trusted" (TIGRFAM markers, TC) or "gathering" (Pfam families, GA). The
+    column `tc` of hits.tsv holds the cutoff used."""
+    if cutoff not in ("trusted", "gathering"):
+        raise ValueError(f"unknown cutoff {cutoff}")
     skip = organelle_ids(assembly_report)
     skip_base = {_strip_version(s) for s in skip}
-    use_tc = all(h.cutoffs.trusted_available() for h in hmms)
-    tc = {_marker_id(h): (h.cutoffs.trusted[0] if h.cutoffs.trusted_available() else None) for h in hmms}
+
+    def has_cut(h) -> bool:
+        return getattr(h.cutoffs, f"{cutoff}_available")()
+
+    use_tc = all(has_cut(h) for h in hmms)
+    tc = {_marker_id(h): (getattr(h.cutoffs, cutoff)[0] if has_cut(h) else None) for h in hmms}
     finder = pyrodigal.GeneFinder(meta=True, mask=True)
 
     contigs: dict[str, ContigResult] = {}
@@ -210,7 +220,7 @@ def scan(
         if report_evalue is not None:
             kwargs = {"E": report_evalue}
         elif use_tc:
-            kwargs = {"bit_cutoffs": "trusted"}
+            kwargs = {"bit_cutoffs": cutoff}
         else:
             kwargs = {"E": evalue}
         best: dict[str, dict] = {}

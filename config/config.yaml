@@ -19,7 +19,7 @@ experiments:
   bacteria_in_eukaryotes:
     hosts: config/eukaryote_panel.tsv
     contaminants: config/benchmark_contaminants.tsv   # made with pick-genomes, see README
-    methods: [marker_scan, marker_scan_extended]
+    methods: [marker_scan, marker_scan_extended, marker_scan_families]
   human_in_bacteria:
     hosts: config/bacteria_hosts.tsv
     contaminants: config/human.tsv
@@ -39,6 +39,14 @@ methods:
     hmm_library: /projects/caeg/scratch/qct100/contam-bench/validation/resources/TIGRFAMs_15.0_HMM.LIB.gz
     markers_table: resources/markers/bac120_organelle_screen.tsv
     recommendation: [core, extended]
+    min_contig_len: 1000
+    min_markers: 3
+    threads: 8
+  marker_scan_families:        # bacteria-only Pfam families (workflow/families.smk), gathering cutoffs
+    hmm_library: /projects/caeg/scratch/qct100/contam-bench/calibration/resources/Pfam-A.hmm.gz
+    markers_table: /projects/caeg/scratch/qct100/contam-bench/families/report/bacteria_only.tsv
+    recommendation: [bacteria_only]
+    cutoff: gathering
     min_contig_len: 1000
     min_markers: 3
     threads: 8
