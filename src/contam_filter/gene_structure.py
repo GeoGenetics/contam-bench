@@ -35,7 +35,39 @@ from pathlib import Path
 
 from .evaluate import LENGTH_BINS, _length_bin
 
-FEATURES = ("gc", "n_genes", "coding_density", "rbs_fraction", "mean_gene_score")
+FEATURES = ("gc", "n_genes", "coding_density", "rbs_fraction", "mean_gene_score",
+            "n_te_genes", "coding_density_no_te", "strong_rbs_fraction",
+            "same_strand_fraction", "tight_fraction", "longest_strand_run", "kmer_uniqueness")
+
+# Features scored for separation (higher = more bacterial expected), plus the
+# derived coding_density_excess: coding density without transposons minus the
+# median of the contig's own assembly, so a gene-dense or GC-rich genome is not
+# judged on the human scale.
+SCORED = ("coding_density", "coding_density_no_te", "coding_density_excess", "rbs_fraction",
+          "strong_rbs_fraction", "same_strand_fraction", "tight_fraction",
+          "longest_strand_run", "kmer_uniqueness", "mean_gene_score")
+
+
+def auc(pos: list[float], neg: list[float]) -> float:
+    """Probability that a random positive scores above a random negative (ties count
+    half): 1 = perfect separation, 0.5 = none, below 0.5 = reversed."""
+    import numpy as np
+
+    if not pos or not neg:
+        return float("nan")
+    allv = np.concatenate([np.asarray(pos, float), np.asarray(neg, float)])
+    order = allv.argsort(kind="mergesort")
+    ranks = np.empty(len(allv))
+    sv = allv[order]
+    i = 0
+    while i < len(sv):  # average ranks over ties
+        j = i
+        while j + 1 < len(sv) and sv[j + 1] == sv[i]:
+            j += 1
+        ranks[order[i:j + 1]] = (i + j) / 2 + 1
+        i = j + 1
+    r_pos = ranks[: len(pos)].sum()
+    return (r_pos - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg))
 
 
 def _read(path: str | Path) -> list[dict]:
@@ -100,16 +132,22 @@ def _quantile(sorted_vals: list[float], q: float) -> float:
 
 def feature_report(pairs: list[tuple[str, str | Path, str | Path]], outdir: str | Path) -> None:
     """pairs: (testset, truth.tsv, scan contigs.tsv). Writes features.tsv.gz,
-    quantiles.tsv (per host, origin and length bin) and grid.tsv."""
+    quantiles.tsv (per host, origin and length bin), grid.tsv, and, for the scored
+    features: medians.tsv (per host and origin) and auc.tsv (per host, contigs with
+    at least 3 genes: how well each feature separates bacterial from host contigs)."""
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     recs = []  # (host, origin, length, bin, row)
+    full = []  # (host, origin, n_genes, {feature: value})
     with gzip.open(outdir / "features.tsv.gz", "wt", newline="") as fh:
         w = csv.writer(fh, delimiter="\t", lineterminator="\n")
         w.writerow(["testset", "host", "contig", "origin", "length", "length_bin", "status", *FEATURES])
         for testset, truth, contigs in pairs:
             host = testset.split("__")[1] if "__" in testset else testset
             feats = {r["contig"]: r for r in _read(contigs)}
+            cds = sorted(float(r.get("coding_density_no_te", r["coding_density"]))
+                         for r in feats.values() if r["status"] == "scanned")
+            median_cd = _quantile(cds, 0.5) if cds else 0.0
             for t in _read(truth):
                 r = feats.get(t["contig"])
                 if r is None or r["status"] != "scanned":
@@ -118,7 +156,11 @@ def feature_report(pairs: list[tuple[str, str | Path, str | Path]], outdir: str 
                 length = int(t["length"])
                 b = _length_bin(length)
                 w.writerow([testset, host, t["contig"], origin, length, b, r["status"],
-                            *(r[f] for f in FEATURES)])
+                            *(r.get(f, "") for f in FEATURES)])
+                vals = {f: float(r[f]) for f in SCORED if r.get(f, "") != ""}
+                if "coding_density_no_te" in vals:
+                    vals["coding_density_excess"] = vals["coding_density_no_te"] - median_cd
+                full.append((host, origin, int(r["n_genes"]), vals))
                 recs.append((host, origin, length, b,
                              int(r["n_genes"]), float(r["coding_density"]), float(r["rbs_fraction"]),
                              float(r["mean_gene_score"])))
@@ -139,6 +181,26 @@ def feature_report(pairs: list[tuple[str, str | Path, str | Path]], outdir: str 
             ngs = sorted(v[2] for v in vals)
             w.writerow([*key, len(vals), *[f"{_quantile(cds, q):.2f}" for q in QUANTILES],
                         *[f"{_quantile(rbs, q):.2f}" for q in QUANTILES], _quantile(ngs, 0.5)])
+
+    # medians and AUC of the scored features
+    hosts_all = sorted({f[0] for f in full})
+    present = [f for f in SCORED if any(f in v[3] for v in full)]
+    with open(outdir / "medians.tsv", "w", newline="") as fh:
+        w = csv.writer(fh, delimiter="\t", lineterminator="\n")
+        w.writerow(["host", "origin", "n", *present])
+        for h in hosts_all:
+            for o in ("contaminant", "host"):
+                sel = [v for hh, oo, ng_, v in full if hh == h and oo == o]
+                w.writerow([h, o, len(sel), *[f"{_quantile(sorted(v[f] for v in sel), 0.5):.3f}"
+                                              if sel else "NA" for f in present]])
+    with open(outdir / "auc.tsv", "w", newline="") as fh:
+        w = csv.writer(fh, delimiter="\t", lineterminator="\n")
+        w.writerow(["host", "n_bacterial", "n_host", *present])
+        for h in hosts_all:
+            pos = [v for hh, oo, ng_, v in full if hh == h and oo == "contaminant" and ng_ >= 3]
+            neg = [v for hh, oo, ng_, v in full if hh == h and oo == "host" and ng_ >= 3]
+            w.writerow([h, len(pos), len(neg),
+                        *[f"{auc([v[f] for v in pos], [v[f] for v in neg]):.3f}" for f in present]])
 
     # threshold grid: recall on contaminant contigs, false positives on host contigs;
     # worst host = highest host false-positive rate among host genomes

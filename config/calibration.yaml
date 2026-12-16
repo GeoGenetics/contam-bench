@@ -24,11 +24,13 @@ experiments:
     features_from: marker_scan_extended  # writes features/calibration/{grid,quantiles}.tsv
     methods: [marker_scan_extended, gene_structure, gene_structure_combined]
 
+# Pfam: transposon masking in the scan and the false-positive diagnosis.
+pfam_url: https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam-A.hmm.gz
+
 # Why does gene_structure flag host DNA? Pfam domains on its false positives,
 # compared with unflagged host contigs and flagged bacterial contigs.
 diagnose:
   method: gene_structure
-  pfam_url: https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam-A.hmm.gz
   n: 1000                      # contigs sampled per group and host
   threads: 16
 
@@ -37,6 +39,7 @@ methods:
     hmm_library: /projects/caeg/scratch/qct100/contam-bench/validation/resources/TIGRFAMs_15.0_HMM.LIB.gz
     markers_table: resources/markers/bac120_organelle_screen.tsv
     recommendation: [core, extended]
+    transposon_table: resources/markers/transposon_pfam.tsv   # genes left out of *_no_te / operon features
     min_contig_len: 1000
     min_markers: 3
     threads: 8

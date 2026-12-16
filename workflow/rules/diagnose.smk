@@ -1,25 +1,14 @@
 # Protein-domain diagnosis of a per-contig method's false positives (see
-# src/contam_filter/diagnose.py). Enabled by a `diagnose:` section in the config:
+# src/contam_filter/diagnose.py). Enabled by a `diagnose:` section in the config
+# (Pfam comes from the top-level `pfam_url`):
 #   diagnose:
 #     method: gene_structure            # method whose flags are diagnosed
-#     pfam_url: https://.../Pfam-A.hmm.gz
 #     n: 1000                           # contigs sampled per group
 #     threads: 16
 
 
 DG = config["diagnose"]
 DG_TESTSETS = [t for t, (e, _) in TESTSETS.items() if DG["method"] in EXPERIMENTS[e]["methods"]]
-
-
-rule download_pfam:
-    output:
-        OUTDIR / "resources" / "Pfam-A.hmm.gz",
-    params:
-        url=DG["pfam_url"],
-    log:
-        OUTDIR / "logs" / "download_pfam.log",
-    shell:
-        "curl -fsSL --retry 3 -o {output} {params.url} 2> {log}"
 
 
 rule diagnose:

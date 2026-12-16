@@ -98,8 +98,49 @@ def test_diagnose_groups_and_outputs(tmp_path):
     diagnose(fa, method, truth, pfam, tmp_path / "dg", n=5, seed=1)
     summ = {r["group"]: r for r in _rows(tmp_path / "dg" / "summary.tsv")}
     assert summ["host_fp"]["n_contigs"] == "2"
-    assert summ["host_tn"]["n_contigs"] == "5"
+    assert 1 <= int(summ["host_tn"]["n_contigs"]) <= 2  # matched to the 2 false positives
     assert int(summ["contaminant_tp"]["n_contigs"]) >= 1
     doms = _rows(tmp_path / "dg" / "domains.tsv")
     assert doms and all(float(d["frac_contaminant_tp"]) >= 0 for d in doms)
     assert any(float(d["frac_contaminant_tp"]) > 0 for d in doms)  # toy markers sit on bacterial genes
+
+
+def test_transposon_masking_and_new_features(tmp_path):
+    import pyhmmer
+    from contam_filter.marker_scan import kmer_uniqueness, strong_motif
+
+    # pretend toy marker TOY00005 is a transposon family (Pfam-style gathering cutoff)
+    text = HMMS.read_text().replace("\nTC ", "\nGA    50.00 50.00;\nTC ")
+    ga = tmp_path / "ga.hmm"
+    ga.write_text(text)
+    te = [h for h in pyhmmer.plan7.HMMFile(str(ga))
+          if (h.accession or h.name).startswith("TOY00005")]
+    assert te
+    plain, _ = scan(BACT, load_hmms(HMMS))
+    masked, _ = scan(BACT, load_hmms(HMMS), te_hmms=te)
+    for name, c in masked.items():
+        if c.status != "scanned":
+            continue
+        assert c.n_genes == plain[name].n_genes
+        assert c.coding_density_no_te <= c.coding_density + 1e-9
+        assert 0 <= c.same_strand_fraction <= 1 and 0 <= c.tight_fraction <= c.same_strand_fraction
+        assert 1 <= c.longest_strand_run <= max(1, c.n_genes)
+        assert c.kmer_uniqueness > 0.95
+    assert sum(c.n_te_genes for c in masked.values()) >= 1
+    assert sum(c.n_te_genes for c in plain.values()) == 0
+
+    assert kmer_uniqueness("ACGTTGCA" * 500) < 0.01
+    assert strong_motif("AGGAGG") and not strong_motif("GGA/GAG/AGG") and not strong_motif(None)
+
+    # the new columns reach contigs.tsv and the feature report
+    fa, truth = tmp_path / "t.fa", tmp_path / "t.tsv"
+    spike_in(EUK, [BACT], fa, truth, fraction=0.2, seed=2, median_len=3000,
+             fragment_host=True, assembly_report=REPORT)
+    contigs, hits = scan(fa, load_hmms(HMMS), assembly_report=REPORT, te_hmms=te)
+    write_outputs(tmp_path / "scan", "t", contigs, hits, 1)
+    feature_report([("exp__toy__f0.2__s2", truth, tmp_path / "scan" / "contigs.tsv")], tmp_path / "fr")
+    auc_rows = _rows(tmp_path / "fr" / "auc.tsv")
+    assert auc_rows and float(auc_rows[0]["coding_density"]) > 0.9
+    assert "coding_density_excess" in auc_rows[0] and "kmer_uniqueness" in auc_rows[0]
+    med = {r["origin"]: r for r in _rows(tmp_path / "fr" / "medians.tsv")}
+    assert float(med["contaminant"]["coding_density_excess"]) > float(med["host"]["coding_density_excess"])

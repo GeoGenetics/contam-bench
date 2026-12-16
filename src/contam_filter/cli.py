@@ -27,6 +27,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--report-evalue", type=float,
                    help="report every hit up to this E-value, with the trusted cutoff "
                         "(for marker validation); flags still use the cutoff")
+    s.add_argument("--transposon-hmms",
+                   help="Pfam HMMs of transposable elements (gathering cutoffs); their genes are "
+                        "left out of the *_no_te and operon features")
     s.add_argument("--cpus", type=int, default=1)
     s.add_argument("-o", "--outdir", required=True)
 
@@ -131,8 +134,9 @@ def main(argv: list[str] | None = None) -> int:
         from .marker_scan import load_hmms, scan, write_outputs
         acc = marker_accessions(a.markers_table, set(a.recommendation)) if a.markers_table else None
         hmms = load_hmms(a.hmms, acc)
+        te = load_hmms(a.transposon_hmms) if a.transposon_hmms else None
         contigs, hits = scan(a.fasta, hmms, a.assembly_report, a.min_contig_len, a.evalue,
-                             cpus=a.cpus, report_evalue=a.report_evalue)
+                             cpus=a.cpus, report_evalue=a.report_evalue, te_hmms=te)
         write_outputs(a.outdir, a.genome or Path(a.fasta).name, contigs, hits, a.min_markers)
     elif a.cmd == "human-scan":
         from pathlib import Path
