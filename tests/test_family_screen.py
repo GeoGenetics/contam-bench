@@ -86,3 +86,44 @@ def test_report_reads_very_long_organism_lists(tmp_path):
     f.write_text("family\tname\tga\tbest_score\tn_passing\tpassing_organisms\n"
                  f"PF00016\tRuBisCO_large\t25.0\t900.0\t20000\t{many}\n")
     assert len(_read(f)[0]["passing_organisms"].split(";")) == 20000
+
+
+def test_panel_qc_excludes_contaminated_eukaryote_and_curve(tmp_path):
+    lib = tmp_path / "lib.hmm"
+    lib.write_text((DATA / "toy_markers.hmm").read_text().replace("\nTC ", "\nGA    50.00 50.00;\nTC "))
+    hmms = load_hmms(lib)
+    bact = tmp_path / "bact.faa"
+    _proteome(DATA / "toy_bacterium.fa", bact)
+    clean = tmp_path / "clean.faa"
+    _proteome(DATA / "toy_eukaryote.fa", clean, only={"toy_euk_chr1", "toy_euk_chr2"})
+    dirty = tmp_path / "dirty.faa"  # a eukaryote whose assembly carries a bacterium
+    dirty.write_text(clean.read_text() + bact.read_text())
+    mito = tmp_path / "mito.faa"
+    _proteome(DATA / "toy_eukaryote.fa", mito, organism="Toyus", only={"toy_euk_mito"})
+
+    S = tmp_path / "screens"
+    screen(bact, hmms, S / "bacteria" / "B1", protein_hits=True)
+    for name, faa in (("E1", clean), ("E2", dirty)):
+        screen(faa, hmms, S / "eukaryotes" / name)
+        screen(faa, hmms, S / "qc" / name, cutoff="trusted")  # toy markers stand in for core markers
+    screen(mito, hmms, S / "organelles" / "mitochondrion", organisms=True)
+
+    bacteria = {str(S / "bacteria" / "B1"): ("toy", "Toy bacterium")}
+    euks = {str(S / "eukaryotes" / "E1"): ("clean", "Clean eukaryote"),
+            str(S / "eukaryotes" / "E2"): ("dirty", "Dirty eukaryote")}
+    orgs = [str(S / "organelles" / "mitochondrion")]
+
+    # without QC the contaminated eukaryote removes every family
+    report(bacteria, euks, orgs, tmp_path / "noqc")
+    assert not _rows(tmp_path / "noqc" / "bacteria_only.tsv")
+
+    qc = {d: str(S / "qc" / Path(d).name) for d in euks}
+    stats = report(bacteria, euks, orgs, tmp_path / "qc", qc_dirs=qc)
+    assert stats["eukaryotes_excluded_by_qc"] == 1
+    pq = {r["genome"]: r for r in _rows(tmp_path / "qc" / "panel_qc.tsv")}
+    assert pq["E2"]["excluded"] == "1" and pq["E1"]["excluded"] == "0"
+    kept = _rows(tmp_path / "qc" / "bacteria_only.tsv")
+    assert kept
+    curve = _rows(tmp_path / "qc" / "rarefaction.tsv")
+    assert [r["n_eukaryotes"] for r in curve] == ["0", "1"]  # only the clean eukaryote is left
+    assert float(curve[-1]["mean_kept"]) == len(kept)      # the curve ends at the kept set

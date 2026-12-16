@@ -27,6 +27,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--report-evalue", type=float,
                    help="report every hit up to this E-value, with the trusted cutoff "
                         "(for marker validation); flags still use the cutoff")
+    s.add_argument("--cutoff", choices=["trusted", "gathering"], default="trusted",
+                   help="HMM cutoff deciding a hit: trusted (TIGRFAM markers) or gathering (Pfam families)")
     s.add_argument("--transposon-hmms",
                    help="Pfam HMMs of transposable elements (gathering cutoffs); their genes are "
                         "left out of the *_no_te and operon features")
@@ -136,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     fs.add_argument("--protein-hits", action="store_true", help="list passing protein-family pairs")
     fs.add_argument("--organisms", action="store_true",
                     help="record organisms of passing proteins ([Organism] in headers)")
+    fs.add_argument("--cutoff", choices=["gathering", "trusted"], default="gathering")
     fs.add_argument("--cpus", type=int, default=1)
     fs.add_argument("-o", "--outdir", required=True)
 
@@ -152,6 +155,9 @@ def main(argv: list[str] | None = None) -> int:
     fr.add_argument("--exclude-organism", nargs="*", default=["Paulinella"])
     fr.add_argument("--min-bacteria-fraction", type=float, default=0.05)
     fr.add_argument("--min-margin", type=float, default=0.2)
+    fr.add_argument("--qc-screens", help="folder with <acc>/ core-marker screens of the eukaryotes; "
+                                         "genomes with --qc-min-markers or more are left out")
+    fr.add_argument("--qc-min-markers", type=int, default=3)
     fr.add_argument("-o", "--outdir", required=True)
 
     a = p.parse_args(argv)
@@ -164,7 +170,8 @@ def main(argv: list[str] | None = None) -> int:
         hmms = load_hmms(a.hmms, acc)
         te = load_hmms(a.transposon_hmms) if a.transposon_hmms else None
         contigs, hits = scan(a.fasta, hmms, a.assembly_report, a.min_contig_len, a.evalue,
-                             cpus=a.cpus, report_evalue=a.report_evalue, te_hmms=te)
+                             cpus=a.cpus, report_evalue=a.report_evalue, te_hmms=te,
+                             cutoff=a.cutoff)
         write_outputs(a.outdir, a.genome or Path(a.fasta).name, contigs, hits, a.min_markers)
     elif a.cmd == "human-scan":
         from pathlib import Path
@@ -191,7 +198,8 @@ def main(argv: list[str] | None = None) -> int:
                  a.min_genes, a.min_coding_density, a.min_rbs_fraction)
     elif a.cmd == "family-screen":
         from .family_screen import load_hmms as _lh, screen
-        screen(a.faa, _lh(a.hmms), a.outdir, a.evalue, a.cpus, a.protein_hits, a.organisms)
+        screen(a.faa, _lh(a.hmms), a.outdir, a.evalue, a.cpus, a.protein_hits, a.organisms,
+               cutoff=a.cutoff)
     elif a.cmd == "family-candidates":
         from .family_screen import candidates
         print(f"{candidates(a.screens, a.out)} candidate families")
@@ -204,10 +212,12 @@ def main(argv: list[str] | None = None) -> int:
             with open(path) as fh:
                 return {str(_P(a.screens) / sub_dir / r["accession"]): (r["lineage"], r["organism"])
                         for r in _csv.DictReader(fh, delimiter="\t") if r["group"] == group}
-        stats = report(panel(a.bacteria_panel, "bacteria", "bacteria"),
-                       panel(a.eukaryote_panel, "eukaryote", "eukaryotes"),
+        euks = panel(a.eukaryote_panel, "eukaryote", "eukaryotes")
+        qc = ({d: str(_P(a.qc_screens) / _P(d).name) for d in euks} if a.qc_screens else None)
+        stats = report(panel(a.bacteria_panel, "bacteria", "bacteria"), euks,
                        [str(_P(a.screens) / "organelles" / k) for k in a.organelles],
-                       a.outdir, a.min_bacteria_fraction, a.min_margin, tuple(a.exclude_organism))
+                       a.outdir, a.min_bacteria_fraction, a.min_margin, tuple(a.exclude_organism),
+                       qc_dirs=qc, qc_min_markers=a.qc_min_markers)
         for k, v in stats.items():
             print(f"{k}\t{v}")
     elif a.cmd == "evaluate":

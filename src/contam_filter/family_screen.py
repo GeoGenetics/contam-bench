@@ -80,9 +80,11 @@ def _organisms(faa) -> dict[str, str]:
 
 
 def screen(faa, hmms: list, outdir, evalue: float = 1e-5, cpus: int = 1,
-           protein_hits: bool = False, organisms: bool = False, batch: int = 200_000) -> None:
+           protein_hits: bool = False, organisms: bool = False, batch: int = 200_000,
+           cutoff: str = "gathering") -> None:
     """One protein set against all families. Writes families.tsv and, with
-    protein_hits, proteins.tsv (protein, family) for passing hits plus n_proteins."""
+    protein_hits, proteins.tsv (protein, family) for passing hits plus n_proteins.
+    cutoff: gathering (Pfam) or trusted (TIGRFAM markers, for panel quality control)."""
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     org = _organisms(faa) if organisms else {}
@@ -90,7 +92,7 @@ def screen(faa, hmms: list, outdir, evalue: float = 1e-5, cpus: int = 1,
     n_pass: dict[str, int] = defaultdict(int)
     pass_orgs: dict[str, set] = defaultdict(set)
     org_best: dict[tuple[str, str], float] = {}
-    meta = {_acc(h): (_str(h.name), h.cutoffs.gathering) for h in hmms}
+    meta = {_acc(h): (_str(h.name), getattr(h.cutoffs, cutoff)) for h in hmms}
     pairs: list[tuple[str, str]] = []
     n_proteins = 0
 
@@ -162,13 +164,45 @@ def candidates(bacterial_dirs: list, out) -> int:
     return len(fams)
 
 
+def panel_qc(eukaryotes: dict[str, tuple[str, str]], qc_dirs: dict[str, str],
+             min_markers: int = 3) -> dict[str, list[str]]:
+    """Eukaryote screen dir -> core markers passing (trusted cutoffs) in its protein
+    set, for genomes with at least min_markers distinct core markers: bacterial
+    contamination in the panel genome itself (same rule as for the catalogue)."""
+    bad = {}
+    for d in eukaryotes:
+        q = qc_dirs.get(d)
+        if not q or not (Path(q) / "families.tsv").exists():
+            continue
+        markers = sorted(r["name"] for r in _read(Path(q) / "families.tsv") if int(r["n_passing"]) > 0)
+        if len(markers) >= min_markers:
+            bad[d] = markers
+    return bad
+
+
 def report(bacteria: dict[str, tuple[str, str]], eukaryotes: dict[str, tuple[str, str]],
            organelle_dirs: list, outdir, min_bacteria_fraction: float = 0.05,
-           min_margin: float = 0.2, exclude_organisms: tuple[str, ...] = ("Paulinella",)) -> dict:
-    """bacteria / eukaryotes: screen dir -> (lineage, organism).
-    Writes families.tsv, bacteria_only.tsv (markers table) and coverage.tsv."""
+           min_margin: float = 0.2, exclude_organisms: tuple[str, ...] = ("Paulinella",),
+           qc_dirs: dict[str, str] | None = None, qc_min_markers: int = 3,
+           rarefaction_orders: int = 20, seed: int = 1) -> dict:
+    """bacteria / eukaryotes: screen dir -> (lineage, organism); qc_dirs: eukaryote
+    screen dir -> its core-marker screen dir. Writes families.tsv,
+    bacteria_only.tsv (markers table), coverage.tsv, panel_qc.tsv (eukaryotes left
+    out as contaminated) and rarefaction.tsv (kept families after k eukaryotes)."""
+    import random
+
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
+    bad = panel_qc(eukaryotes, qc_dirs or {}, qc_min_markers)
+    with open(outdir / "panel_qc.tsv", "w", newline="") as fh:
+        w = csv.writer(fh, delimiter="\t", lineterminator="\n")
+        w.writerow(["genome", "lineage", "organism", "core_markers_passing", "excluded"])
+        for d, (lineage, organism) in eukaryotes.items():
+            q = (qc_dirs or {}).get(d)
+            ms = (sorted(r["name"] for r in _read(Path(q) / "families.tsv") if int(r["n_passing"]) > 0)
+                  if q and (Path(q) / "families.tsv").exists() else [])
+            w.writerow([Path(d).name, lineage, organism, ",".join(ms), int(d in bad)])
+    eukaryotes = {d: v for d, v in eukaryotes.items() if d not in bad}
     bact_pass: dict[str, int] = defaultdict(int)
     names: dict[str, str] = {}
     ga_of: dict[str, float] = {}
@@ -182,7 +216,9 @@ def report(bacteria: dict[str, tuple[str, str]], eukaryotes: dict[str, tuple[str
 
     euk_best: dict[str, tuple[float, str]] = {}
     euk_pass: dict[str, set] = defaultdict(set)
+    blocks: dict[str, set] = {}  # eukaryote -> families it passes or comes near (for the curve)
     for d, (lineage, organism) in eukaryotes.items():
+        blocks[d] = set()
         for r in _read(Path(d) / "families.tsv"):
             a = r["family"]
             s = float(r["best_score"])
@@ -190,6 +226,9 @@ def report(bacteria: dict[str, tuple[str, str]], eukaryotes: dict[str, tuple[str
                 euk_best[a] = (s, f"{organism} ({lineage})")
             if int(r["n_passing"]) > 0:
                 euk_pass[a].add(lineage)
+            ga_a = ga_of.get(a)
+            if int(r["n_passing"]) > 0 or (ga_a and s / ga_a > 1 - min_margin):
+                blocks[d].add(a)
 
     org_best: dict[str, float] = {}
     org_pass: dict[str, set] = defaultdict(set)
@@ -255,6 +294,35 @@ def report(bacteria: dict[str, tuple[str, str]], eukaryotes: dict[str, tuple[str
         for a in kept:
             w.writerow([a, names.get(a, ""), "bacteria_only", f"{bact_pass[a] / n_bact:.3f}"])
 
+    # saturation curve: families that would be kept after k eukaryotes in random
+    # order. A curve still falling at the full panel means more eukaryote
+    # genomes would still find homologs.
+    eligible = {r["family"] for r in rows
+                if r["decision"] in ("keep", "eukaryote", "near_cutoff")
+                and not org_pass.get(r["family"])
+                and (org_best.get(r["family"], float("-inf")) / ga_of[r["family"]]
+                     if ga_of.get(r["family"]) else 0.0) <= 1 - min_margin
+                and bact_pass[r["family"]] / max(n_bact, 1) >= min_bacteria_fraction}
+    order_keys = sorted(blocks)
+    rng = random.Random(seed)
+    curves = []
+    for _ in range(rarefaction_orders if order_keys else 0):
+        order = order_keys[:]
+        rng.shuffle(order)
+        left, curve = set(eligible), [len(eligible)]
+        for d in order:
+            left -= blocks[d]
+            curve.append(len(left))
+        curves.append(curve)
+    with open(outdir / "rarefaction.tsv", "w", newline="") as fh:
+        w = csv.writer(fh, delimiter="\t", lineterminator="\n")
+        w.writerow(["n_eukaryotes", "mean_kept", "min_kept", "max_kept", "mean_lost_by_last_genome"])
+        for k in range(len(order_keys) + 1):
+            vals = [c[k] for c in curves] if curves else [len(eligible)]
+            last = ([c[k - 1] - c[k] for c in curves] if curves and k > 0 else [0])
+            w.writerow([k, f"{sum(vals) / len(vals):.1f}", min(vals), max(vals),
+                        f"{sum(last) / len(last):.2f}"])
+
     keep = set(kept)
     cov_rows = []
     with open(outdir / "coverage.tsv", "w", newline="") as fh:
@@ -270,5 +338,5 @@ def report(bacteria: dict[str, tuple[str, str]], eukaryotes: dict[str, tuple[str
     for r in rows:
         decisions[r["decision"]] += 1
     cov_sorted = sorted(cov_rows)
-    return {"families": len(rows), **decisions,
+    return {"families": len(rows), **decisions, "eukaryotes_excluded_by_qc": len(bad),
             "median_coverage": cov_sorted[len(cov_sorted) // 2] if cov_sorted else 0.0}
