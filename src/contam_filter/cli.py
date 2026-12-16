@@ -55,6 +55,9 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--median-len", type=int, default=5000)
     k.add_argument("--sigma", type=float, default=0.8)
     k.add_argument("--min-len", type=int, default=1000)
+    k.add_argument("--fragment-host", action="store_true",
+                   help="cut the host assembly into pieces with the same length distribution")
+    k.add_argument("--assembly-report", help="host sequence report; organelles are kept whole")
     k.add_argument("--out-fasta", required=True)
     k.add_argument("--out-truth", required=True)
 
@@ -92,6 +95,21 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--exclude", nargs="*", default=[],
                    help="panel tables (with an accession column) whose genomes must not be picked")
 
+    c = sub.add_parser("gene-structure", help="flag contigs by gene structure (from scan contigs.tsv)")
+    c.add_argument("contigs", help="contigs.tsv written by scan")
+    c.add_argument("--genome", required=True)
+    c.add_argument("--min-genes", type=int, default=3)
+    c.add_argument("--min-coding-density", type=float, default=0.7)
+    c.add_argument("--min-rbs-fraction", type=float, default=0.3)
+    c.add_argument("--mode", choices=["structure", "either"], default="structure",
+                   help="structure alone, or marker OR structure")
+    c.add_argument("-o", "--outdir", required=True)
+
+    f = sub.add_parser("feature-report", help="gene-structure features vs truth; threshold grid")
+    f.add_argument("--pairs", nargs="+", required=True,
+                   help="testset:truth.tsv:contigs.tsv, one per test assembly")
+    f.add_argument("-o", "--outdir", required=True)
+
     a = p.parse_args(argv)
 
     if a.cmd == "scan":
@@ -114,7 +132,14 @@ def main(argv: list[str] | None = None) -> int:
     elif a.cmd == "spikein":
         from .spikein import spike_in
         spike_in(a.eukaryote, a.contaminants, a.out_fasta, a.out_truth, a.fraction,
-                 a.seed, a.median_len, a.sigma, a.min_len)
+                 a.seed, a.median_len, a.sigma, a.min_len, a.fragment_host, a.assembly_report)
+    elif a.cmd == "gene-structure":
+        from .gene_structure import classify
+        classify(a.contigs, a.outdir, a.genome, a.min_genes, a.min_coding_density,
+                 a.min_rbs_fraction, a.mode)
+    elif a.cmd == "feature-report":
+        from .gene_structure import feature_report
+        feature_report([tuple(x.split(":", 2)) for x in a.pairs], a.outdir)
     elif a.cmd == "evaluate":
         from .evaluate import evaluate, write_row
         write_row(evaluate(a.truth, a.contigs, a.testset, a.method), a.out)

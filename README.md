@@ -56,8 +56,46 @@ literature-based call):
 Biological edge cases found so far (gene-rich organelles, nuclear genes of
 bacterial origin, bacteria with few markers) are kept in a separate log.
 
-Outputs per assembly: `contigs.tsv` (per contig: status, genes, coding
-density, markers, flag), `hits.tsv` (marker hits) and `genome.tsv` (summary).
+Outputs per assembly: `contigs.tsv` (per contig: status, GC, genes, coding
+density, Shine-Dalgarno fraction, mean gene score, markers, flag), `hits.tsv`
+(marker hits) and `genome.tsv` (summary).
+
+**What the benchmark showed (December 2026).** No false positives in any
+host, clean or spiked. But only ~3% of spiked contaminant contigs (~5% of the
+bp) carry a marker: a bacterial genome has one core marker per ~250 kb, so a
+5 kb fragment rarely holds one. The scan is therefore a reliable
+genome-level alarm, not a cleaner. Its detection limit is set by the absolute
+amount of bacterial DNA (roughly 250 kb or more), not the percentage: 1% of
+yeast or Plasmodium was missed. Core + extended markers give ~30% more recall
+than core alone, still without false positives.
+
+### Gene structure (`contam-filter gene-structure`)
+
+Bacterial genomes are ~85-90% protein-coding, have no introns, and most genes
+start a few bases after a Shine-Dalgarno motif (AGGAGG and variants), where the
+ribosome binds the mRNA. Plant and animal DNA is mostly non-coding, genes are
+split by introns, and eukaryotic ribosomes scan from the mRNA cap, so there is
+no Shine-Dalgarno signal. Prodigal run on eukaryotic DNA finds few, short,
+low-scoring genes. Every bacterial contig with a few genes shows this, not only
+the rare contigs with a marker.
+
+The features come from the gene calls of the marker scan (its `contigs.tsv`),
+so no second gene calling is needed. A contig is flagged when it has at least
+`--min-genes` genes, coding density of at least `--min-coding-density`, and a
+Shine-Dalgarno fraction of at least `--min-rbs-fraction`. `--mode either`
+flags marker OR structure (the combined method).
+
+Expected edge cases: compact eukaryotes (yeast is ~70% coding with few
+introns), bacteria that rarely use Shine-Dalgarno motifs (Bacteroidota,
+Cyanobacteria, CPR), short contigs with one or two genes.
+
+Thresholds are chosen on a calibration set (`config/calibration.yaml`): the
+54 validation-panel bacteria spiked into the 8 hosts, with the hosts cut into
+pieces like the contaminants, so false positives are measured on short host
+contigs. `contam-filter feature-report` writes the feature distributions
+(`quantiles.tsv`) and recall and false-positive rate over a threshold grid
+(`grid.tsv`). The chosen thresholds are then tested on the benchmark
+contaminants, which were not used to choose them.
 
 ### Human DNA screen (`contam-filter human-scan`)
 
@@ -92,6 +130,14 @@ fraction of the assembly) and writes a truth table. A fraction of 0 gives the
 clean genome, which measures false positives. `contam-filter evaluate` compares a
 method's per-contig flags with the truth table (precision and recall, by contig
 count and by bp).
+
+With `fragment_host: true` (spike-in setting), the host assembly is first cut
+into pieces with the same length distribution as the added fragments;
+organelle sequences named in the sequence report are kept whole. This tests
+per-contig methods on many short host contigs, as in draft assemblies.
+An experiment can take only the rows of one `group` from a panel table
+(`contaminant_group`), and can name a method (`features_from`) whose gene
+features are summarised by `feature_report`.
 
 ## Marker validation (`workflow/validate.smk`)
 
@@ -220,10 +266,12 @@ recall per test assembly, and recall of contaminant contigs by length
    the extended markers on PhyloNorway plant genomes.
 2. Add bacteria-specific markers outside bac120 (e.g. dnaB, mur genes, lpx
    genes, tmRNA).
-3. Add composition-based methods (GC and tetranucleotide outliers) and
-   Tiara; compare and combine them.
-4. Human screen: run `human_in_bacteria` on real bacterial genomes with CHM13,
+3. Gene structure: calibrate thresholds (`config/calibration.yaml`), then
+   test on the benchmark contaminants with fragmented hosts.
+4. Composition: extend from marker- or structure-flagged contigs to contigs
+   with the same GC and tetranucleotide signature; compare with Tiara.
+5. Human screen: run `human_in_bacteria` on real bacterial genomes with CHM13,
    including repeat-rich human fragments.
-5. Adapter, vector and phiX screen.
-6. Release a tagged version for the catalogue to install, e.g.
+6. Adapter, vector and phiX screen.
+7. Release a tagged version for the catalogue to install, e.g.
    `pip install git+https://github.com/GeoGenetics/contam-bench@v0.1.0`.

@@ -6,6 +6,13 @@ Their proteins are searched with profile HMMs of bacteria-specific marker genes
 (pyhmmer). A marker hit on a contig that is not an annotated organelle sequence
 is evidence of bacterial DNA.
 
+The same gene calls also give per-contig gene-structure features, written to
+contigs.tsv for the gene_structure method (see gene_structure.py):
+- coding_density: fraction of the contig covered by predicted genes;
+- rbs_fraction: fraction of genes with a Shine-Dalgarno ribosome-binding motif;
+- mean_gene_score: mean Prodigal gene score;
+- gc: GC fraction of the contig.
+
 Two reporting modes:
 - default: only hits passing the cutoff are reported (trusted cutoffs when all
   HMMs have them, otherwise an E-value threshold);
@@ -30,6 +37,8 @@ from .fasta import read_fasta
 from .organelles import organelle_ids
 
 ALPHABET = pyhmmer.easel.Alphabet.amino()
+CONTIG_COLUMNS = ["contig", "length", "status", "gc", "n_genes", "coding_density",
+                  "rbs_fraction", "mean_gene_score", "n_markers", "markers", "flagged"]
 HIT_COLUMNS = ["contig", "gene", "start", "end", "strand", "marker", "bitscore",
                "evalue", "tc", "above_cutoff"]
 
@@ -41,11 +50,27 @@ class ContigResult:
     status: str  # scanned | organelle_skipped | too_short
     n_genes: int = 0
     coding_bp: int = 0
+    n_rbs: int = 0          # genes with a Shine-Dalgarno motif
+    score_sum: float = 0.0  # sum of Prodigal gene scores
+    gc_bp: int = 0
+    acgt_bp: int = 0
     markers: set[str] = field(default_factory=set)
 
     @property
     def coding_density(self) -> float:
         return self.coding_bp / self.length if self.length else 0.0
+
+    @property
+    def rbs_fraction(self) -> float:
+        return self.n_rbs / self.n_genes if self.n_genes else 0.0
+
+    @property
+    def mean_gene_score(self) -> float:
+        return self.score_sum / self.n_genes if self.n_genes else 0.0
+
+    @property
+    def gc(self) -> float:
+        return self.gc_bp / self.acgt_bp if self.acgt_bp else 0.0
 
     @property
     def flagged(self) -> bool:
@@ -138,13 +163,19 @@ def scan(
         genes_meta.clear()
 
     def call_genes(seq: str):
-        return finder.find_genes(seq.upper().encode())
+        seq = seq.upper()
+        gc = seq.count("G") + seq.count("C")
+        return finder.find_genes(seq.encode()), gc, gc + seq.count("A") + seq.count("T")
 
-    def collect(name: str, genes) -> None:
-        res = contigs[name]
+    def collect(name: str, called) -> None:
+        genes, res = called[0], contigs[name]
+        res.gc_bp, res.acgt_bp = called[1], called[2]
         for i, gene in enumerate(genes, 1):
             res.n_genes += 1
             res.coding_bp += gene.end - gene.begin + 1
+            res.score_sum += gene.score
+            if gene.rbs_motif not in (None, "None"):
+                res.n_rbs += 1
             gid = f"{name}|g{i}"
             genes_meta[gid] = (name, gene.begin, gene.end, gene.strand)
             prot = gene.translate().rstrip("*")
@@ -199,11 +230,12 @@ def write_outputs(prefix: str | Path, genome: str, contigs, hits, min_markers: i
     prefix.mkdir(parents=True, exist_ok=True)
     with open(prefix / "contigs.tsv", "w", newline="") as fh:
         w = csv.writer(fh, delimiter="\t", lineterminator="\n")
-        w.writerow(["contig", "length", "status", "n_genes", "coding_density",
-                    "n_markers", "markers", "flagged"])
+        w.writerow(CONTIG_COLUMNS)
         for c in contigs.values():
-            w.writerow([c.contig, c.length, c.status, c.n_genes, f"{c.coding_density:.3f}",
-                        len(c.markers), ",".join(sorted(c.markers)), int(c.flagged)])
+            w.writerow([c.contig, c.length, c.status, f"{c.gc:.3f}", c.n_genes,
+                        f"{c.coding_density:.3f}", f"{c.rbs_fraction:.3f}",
+                        f"{c.mean_gene_score:.1f}", len(c.markers),
+                        ",".join(sorted(c.markers)), int(c.flagged)])
     with open(prefix / "hits.tsv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=HIT_COLUMNS, delimiter="\t", lineterminator="\n")
         w.writeheader()
