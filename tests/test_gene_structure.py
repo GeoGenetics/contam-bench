@@ -69,3 +69,37 @@ def test_features_separate_bacterial_from_toy_host(tmp_path):
     assert {r["origin"] for r in _rows(tmp_path / "fr" / "quantiles.tsv")} == {"host", "contaminant"}
     with gzip.open(tmp_path / "fr" / "features.tsv.gz", "rt") as fh:
         assert fh.readline().startswith("testset\thost\tcontig")
+
+
+def test_diagnose_groups_and_outputs(tmp_path):
+    from contam_filter.diagnose import diagnose
+
+    # toy HMMs carry trusted cutoffs only; Pfam is searched with gathering cutoffs
+    text = HMMS.read_text().replace("\nTC ", "\nGA    50.00 50.00;\nTC ")
+    pfam = tmp_path / "toy_pfam.hmm"
+    pfam.write_text(text)
+
+    fa, truth = tmp_path / "t.fa", tmp_path / "t.tsv"
+    spike_in(EUK, [BACT], fa, truth, fraction=0.2, seed=2, median_len=3000,
+             fragment_host=True, assembly_report=REPORT)
+    contigs, hits = scan(fa, load_hmms(HMMS), assembly_report=REPORT)
+    write_outputs(tmp_path / "scan", "t", contigs, hits, 1)
+    # pretend the method also flagged two host contigs, to fill host_fp
+    rows = _rows(tmp_path / "scan" / "contigs.tsv")
+    host = [r for r in rows if not r["contig"].startswith("added_") and r["status"] == "scanned"]
+    for r in host[:2]:
+        r["flagged"] = "1"
+    method = tmp_path / "method.tsv"
+    with open(method, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]), delimiter="\t", lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+    diagnose(fa, method, truth, pfam, tmp_path / "dg", n=5, seed=1)
+    summ = {r["group"]: r for r in _rows(tmp_path / "dg" / "summary.tsv")}
+    assert summ["host_fp"]["n_contigs"] == "2"
+    assert summ["host_tn"]["n_contigs"] == "5"
+    assert int(summ["contaminant_tp"]["n_contigs"]) >= 1
+    doms = _rows(tmp_path / "dg" / "domains.tsv")
+    assert doms and all(float(d["frac_contaminant_tp"]) >= 0 for d in doms)
+    assert any(float(d["frac_contaminant_tp"]) > 0 for d in doms)  # toy markers sit on bacterial genes

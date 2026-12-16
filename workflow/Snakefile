@@ -86,6 +86,12 @@ if "human_scan" in config["methods"]:
     include: "rules/methods/human_scan.smk"
 
 
+if "diagnose" in config:
+    include: "rules/diagnose.smk"
+    DIAGNOSE = [OUTDIR / "diagnose" / config["diagnose"]["method"] / "summary.tsv"]
+else:
+    DIAGNOSE = []
+
 FEATURE_REPORTS = [OUTDIR / "features" / e / "grid.tsv"
                    for e, x in EXPERIMENTS.items() if x["features_from"]]
 
@@ -94,3 +100,4 @@ rule all:
     input:
         OUTDIR / "evaluation" / "summary.tsv",
         FEATURE_REPORTS,
+        DIAGNOSE,

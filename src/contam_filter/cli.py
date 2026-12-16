@@ -110,6 +110,19 @@ def main(argv: list[str] | None = None) -> int:
                    help="testset:truth.tsv:contigs.tsv, one per test assembly")
     f.add_argument("-o", "--outdir", required=True)
 
+    d = sub.add_parser("diagnose", help="Pfam domains on a method's false-positive host contigs")
+    d.add_argument("fasta", help="test assembly")
+    d.add_argument("--method-contigs", required=True, help="contigs.tsv of the method (with flagged)")
+    d.add_argument("--truth", required=True)
+    d.add_argument("--pfam", required=True, help="Pfam-A.hmm(.gz)")
+    d.add_argument("-n", type=int, default=1000, help="contigs sampled per group")
+    d.add_argument("--seed", type=int, default=1)
+    d.add_argument("--min-genes", type=int, default=3)
+    d.add_argument("--min-coding-density", type=float, default=0.7)
+    d.add_argument("--min-rbs-fraction", type=float, default=0.3)
+    d.add_argument("--cpus", type=int, default=1)
+    d.add_argument("-o", "--outdir", required=True)
+
     a = p.parse_args(argv)
 
     if a.cmd == "scan":
@@ -140,6 +153,10 @@ def main(argv: list[str] | None = None) -> int:
     elif a.cmd == "feature-report":
         from .gene_structure import feature_report
         feature_report([tuple(x.split(":", 2)) for x in a.pairs], a.outdir)
+    elif a.cmd == "diagnose":
+        from .diagnose import diagnose
+        diagnose(a.fasta, a.method_contigs, a.truth, a.pfam, a.outdir, a.n, a.seed, a.cpus,
+                 a.min_genes, a.min_coding_density, a.min_rbs_fraction)
     elif a.cmd == "evaluate":
         from .evaluate import evaluate, write_row
         write_row(evaluate(a.truth, a.contigs, a.testset, a.method), a.out)
