@@ -97,6 +97,23 @@ contigs. `contam-filter feature-report` writes the feature distributions
 (`grid.tsv`). The chosen thresholds are then tested on the benchmark
 contaminants, which were not used to choose them.
 
+**Calibration result (December 2026).** At the provisional thresholds the
+method finds ~70% of contaminant contigs (~82% of bp), against 2-3% for the
+markers, but it also flags 1.8-29% of host contigs: yeast is genuinely
+gene-dense, GC-rich DNA (Chlamydomonas) has long chance open reading frames,
+and in mammals the false positives are thought to be retrotransposons.
+
+### False-positive diagnosis (`contam-filter diagnose`)
+
+Samples three groups of contigs from a test assembly: host contigs the method
+flagged, host contigs it did not flag, and bacterial contigs it flagged. Their
+genes are searched against all of Pfam (gathering cutoffs). `domains.tsv`
+ranks Pfam families by how much more often they occur on false positives than
+on unflagged host contigs; `summary.tsv` gives, per group, the fraction with a
+transposon-related domain and the fraction that would still be flagged after
+transposon genes are left out of the coding density. Enabled by the
+`diagnose:` section of `config/calibration.yaml`.
+
 ### Human DNA screen (`contam-filter human-scan`)
 
 Human DNA is the most common contaminant of non-human assemblies, mostly on
