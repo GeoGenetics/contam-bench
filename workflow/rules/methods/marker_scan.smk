@@ -21,6 +21,12 @@ def ms_filter(wc):
     return ""  # the extracted HMM file holds exactly the chosen markers
 
 
+def ms_transposons(wc):
+    """Transposon HMMs for a variant with `transposon_table` (Pfam families)."""
+    t = ms_config(wc.method).get("transposon_table")
+    return [str(OUTDIR / "resources" / "transposons" / (str(Path(t).with_suffix("")) + ".hmm"))] if t else []
+
+
 def assembly_report_arg(wc):
     rep = host_of(wc.testset).get("assembly_report", "")
     return f"--assembly-report {rep}" if rep else ""
@@ -50,6 +56,7 @@ rule marker_scan:
         fasta=OUTDIR / "testsets" / "{testset}.fa",
         hmms=ms_hmms,
         report=lambda wc: [r for r in [host_of(wc.testset).get("assembly_report", "")] if r],
+        transposons=ms_transposons,
     output:
         contigs=OUTDIR / "methods" / "{method}" / "{testset}" / "contigs.tsv",
         hits=OUTDIR / "methods" / "{method}" / "{testset}" / "hits.tsv",
@@ -62,11 +69,12 @@ rule marker_scan:
         report=assembly_report_arg,
         min_contig_len=lambda wc: ms_config(wc.method).get("min_contig_len", 1000),
         min_markers=lambda wc: ms_config(wc.method).get("min_markers", 3),
+        te=lambda wc, input: f"--transposon-hmms {input.transposons[0]}" if input.transposons else "",
     threads: lambda wc: ms_config(wc.method).get("threads", 1)
     log:
         OUTDIR / "logs" / "{method}" / "{testset}.log",
     shell:
         "contam-filter scan {input.fasta} --hmms {input.hmms} {params.filter} "
-        "{params.report} --genome {wildcards.testset} "
+        "{params.report} {params.te} --genome {wildcards.testset} "
         "--min-contig-len {params.min_contig_len} --min-markers {params.min_markers} "
         "--cpus {threads} -o {params.outdir} > {log} 2>&1"

@@ -76,6 +76,8 @@ def host_of(testset):
 
 
 include: "rules/download.smk"
+if "pfam_url" in config:
+    include: "rules/resources.smk"
 include: "rules/testsets.smk"
 include: "rules/evaluate.smk"
 if any(m.startswith("marker_scan") for m in config["methods"]):

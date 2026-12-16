@@ -12,6 +12,17 @@ contigs.tsv for the gene_structure method (see gene_structure.py):
 - rbs_fraction: fraction of genes with a Shine-Dalgarno ribosome-binding motif;
 - mean_gene_score: mean Prodigal gene score;
 - gc: GC fraction of the contig.
+With transposon HMMs (Pfam, gathering cutoffs), genes of transposable elements
+are found too, and a second set of features leaves them out:
+- n_te_genes, coding_density_no_te;
+- strong_rbs_fraction: genes (non-transposon) with a Shine-Dalgarno motif of at
+  least 4 consecutive specified bases (3-base motifs such as GGA occur by chance);
+- operon features over non-transposon genes in order along the contig:
+  same_strand_fraction (neighbouring genes on the same strand), tight_fraction
+  (neighbours on the same strand at most 20 bp apart or overlapping, as in
+  bacterial operons) and longest_strand_run (genes);
+- kmer_uniqueness: distinct 16-mers / all 16-mers in the first 100 kb; close to
+  1 for ordinary DNA of any GC, low for tandem repeats (satellite arrays).
 
 Two reporting modes:
 - default: only hits passing the cutoff are reported (trusted cutoffs when all
@@ -30,6 +41,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
+
 import pyhmmer
 import pyrodigal
 
@@ -38,7 +51,42 @@ from .organelles import organelle_ids
 
 ALPHABET = pyhmmer.easel.Alphabet.amino()
 CONTIG_COLUMNS = ["contig", "length", "status", "gc", "n_genes", "coding_density",
-                  "rbs_fraction", "mean_gene_score", "n_markers", "markers", "flagged"]
+                  "rbs_fraction", "mean_gene_score", "n_te_genes", "coding_density_no_te",
+                  "strong_rbs_fraction", "same_strand_fraction", "tight_fraction",
+                  "longest_strand_run", "kmer_uniqueness", "n_markers", "markers", "flagged"]
+
+TIGHT_GAP = 20          # bp; neighbours on the same strand at most this far apart count as tight
+KMER = 16
+KMER_WINDOW = 100_000   # k-mer uniqueness is measured on the first 100 kb of a contig
+_CODE = np.full(256, 4, dtype=np.uint8)
+for _i, _b in enumerate(b"ACGT"):
+    _CODE[_b] = _i
+
+
+def kmer_uniqueness(seq: str, k: int = KMER, window: int = KMER_WINDOW) -> float:
+    """Distinct k-mers / all k-mers without N, on the first `window` bases."""
+    a = _CODE[np.frombuffer(seq[:window].upper().encode(), dtype=np.uint8)]
+    if len(a) < k:
+        return 0.0
+    win = np.lib.stride_tricks.sliding_window_view(a, k)
+    valid = win.max(axis=1) < 4
+    if not valid.any():
+        return 0.0
+    w = win[valid].astype(np.uint64)
+    codes = (w << (np.arange(k - 1, -1, -1, dtype=np.uint64) * np.uint64(2))).sum(axis=1)
+    return len(np.unique(codes)) / len(codes)
+
+
+def strong_motif(motif) -> bool:
+    """A Prodigal RBS motif with at least 4 consecutive specified bases (e.g. AGGA,
+    GGAGG), not a 3-base or gapped motif (GGA/GAG/AGG, GGxGG, 3Base/5BMM)."""
+    if motif in (None, "None"):
+        return False
+    run = best = 0
+    for ch in motif.split("/")[0]:
+        run = run + 1 if ch in "ACGT" else 0
+        best = max(best, run)
+    return best >= 4
 HIT_COLUMNS = ["contig", "gene", "start", "end", "strand", "marker", "bitscore",
                "evalue", "tc", "above_cutoff"]
 
@@ -54,7 +102,33 @@ class ContigResult:
     score_sum: float = 0.0  # sum of Prodigal gene scores
     gc_bp: int = 0
     acgt_bp: int = 0
+    kmer_uniqueness: float = 0.0
+    genes: list = field(default_factory=list)  # (gene id, begin, end, strand, strong SD, length)
+    n_te_genes: int = 0
+    coding_density_no_te: float = 0.0
+    strong_rbs_fraction: float = 0.0
+    same_strand_fraction: float = 0.0
+    tight_fraction: float = 0.0
+    longest_strand_run: int = 0
     markers: set[str] = field(default_factory=set)
+
+    def finish(self, te_genes: set[str]) -> None:
+        """Compute the features that leave transposon genes out; frees the gene list."""
+        keep = [g for g in self.genes if g[0] not in te_genes]
+        self.n_te_genes = len(self.genes) - len(keep)
+        self.coding_density_no_te = sum(g[5] for g in keep) / self.length if self.length else 0.0
+        self.strong_rbs_fraction = sum(g[4] for g in keep) / len(keep) if keep else 0.0
+        pairs = list(zip(keep, keep[1:]))
+        same = [a[3] == b[3] for a, b in pairs]
+        tight = [s and (b[1] - a[2] - 1) <= TIGHT_GAP for s, (a, b) in zip(same, pairs)]
+        self.same_strand_fraction = sum(same) / len(pairs) if pairs else 0.0
+        self.tight_fraction = sum(tight) / len(pairs) if pairs else 0.0
+        run = best = 1 if keep else 0
+        for s_ in same:
+            run = run + 1 if s_ else 1
+            best = max(best, run)
+        self.longest_strand_run = best
+        self.genes = []
 
     @property
     def coding_density(self) -> float:
@@ -108,9 +182,11 @@ def scan(
     batch_proteins: int = 200_000,
     cpus: int = 1,
     report_evalue: float | None = None,
+    te_hmms: list | None = None,
 ) -> tuple[dict[str, ContigResult], list[dict]]:
     """Scan one assembly. Returns per-contig results and a list of marker hits
-    (best marker per predicted gene)."""
+    (best marker per predicted gene). te_hmms: transposon HMMs (with gathering
+    cutoffs) whose genes are left out of the *_no_te and operon features."""
     skip = organelle_ids(assembly_report)
     skip_base = {_strip_version(s) for s in skip}
     use_tc = all(h.cutoffs.trusted_available() for h in hmms)
@@ -121,6 +197,7 @@ def scan(
     genes_meta: dict[str, tuple[str, int, int, int]] = {}
     hits: list[dict] = []
     batch: list = []
+    te_genes: set[str] = set()
 
     def passes(marker: str, score: float, ev: float) -> bool:
         if use_tc:
@@ -159,24 +236,32 @@ def scan(
             if h["above_cutoff"]:
                 contigs[h["contig"]].markers.add(h["marker"])
             hits.append(h)
+        if te_hmms:
+            for top in pyhmmer.hmmer.hmmsearch(te_hmms, batch, cpus=cpus, bit_cutoffs="gathering"):
+                for hit in top:
+                    if hit.included:
+                        te_genes.add(hit.name if isinstance(hit.name, str) else hit.name.decode())
         batch.clear()
         genes_meta.clear()
 
     def call_genes(seq: str):
         seq = seq.upper()
         gc = seq.count("G") + seq.count("C")
-        return finder.find_genes(seq.encode()), gc, gc + seq.count("A") + seq.count("T")
+        return (finder.find_genes(seq.encode()), gc, gc + seq.count("A") + seq.count("T"),
+                kmer_uniqueness(seq))
 
     def collect(name: str, called) -> None:
         genes, res = called[0], contigs[name]
-        res.gc_bp, res.acgt_bp = called[1], called[2]
+        res.gc_bp, res.acgt_bp, res.kmer_uniqueness = called[1], called[2], called[3]
         for i, gene in enumerate(genes, 1):
+            glen = gene.end - gene.begin + 1
             res.n_genes += 1
-            res.coding_bp += gene.end - gene.begin + 1
+            res.coding_bp += glen
             res.score_sum += gene.score
             if gene.rbs_motif not in (None, "None"):
                 res.n_rbs += 1
             gid = f"{name}|g{i}"
+            res.genes.append((gid, gene.begin, gene.end, gene.strand, strong_motif(gene.rbs_motif), glen))
             genes_meta[gid] = (name, gene.begin, gene.end, gene.strand)
             prot = gene.translate().rstrip("*")
             batch.append(pyhmmer.easel.TextSequence(name=gid.encode(), sequence=prot).digitize(ALPHABET))
@@ -205,6 +290,8 @@ def scan(
             n, fut = pending.popleft()
             collect(n, fut.result())
     flush()
+    for res in contigs.values():
+        res.finish(te_genes)
     return contigs, hits
 
 
@@ -234,7 +321,10 @@ def write_outputs(prefix: str | Path, genome: str, contigs, hits, min_markers: i
         for c in contigs.values():
             w.writerow([c.contig, c.length, c.status, f"{c.gc:.3f}", c.n_genes,
                         f"{c.coding_density:.3f}", f"{c.rbs_fraction:.3f}",
-                        f"{c.mean_gene_score:.1f}", len(c.markers),
+                        f"{c.mean_gene_score:.1f}", c.n_te_genes, f"{c.coding_density_no_te:.3f}",
+                        f"{c.strong_rbs_fraction:.3f}", f"{c.same_strand_fraction:.3f}",
+                        f"{c.tight_fraction:.3f}", c.longest_strand_run,
+                        f"{c.kmer_uniqueness:.4f}", len(c.markers),
                         ",".join(sorted(c.markers)), int(c.flagged)])
     with open(prefix / "hits.tsv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=HIT_COLUMNS, delimiter="\t", lineterminator="\n")

@@ -103,13 +103,38 @@ markers, but it also flags 1.8-29% of host contigs: yeast is genuinely
 gene-dense, GC-rich DNA (Chlamydomonas) has long chance open reading frames,
 and in mammals the false positives are thought to be retrotransposons.
 
+**Diagnosis result (December 2026)** (see below). False positives have three
+causes: retrotransposons (moss 74%, fly 46%, Arabidopsis 37% of false
+positives carry a transposon family, against 30%, 10% and 7% of unflagged host
+contigs); real genes in gene-dense genomes (yeast, Plasmodium); and genes with
+no known protein family (human, antelope, Chlamydomonas), likely chance open
+reading frames in GC-rich DNA or in tandem repeats.
+
+**Second set of features** (scan with `--transposon-hmms`), one for each cause:
+- genes with a transposon family from `resources/markers/transposon_pfam.tsv`
+  (Pfam, gathering cutoffs; bacterial insertion-sequence families excluded)
+  are left out: `n_te_genes`, `coding_density_no_te`;
+- `strong_rbs_fraction`: Shine-Dalgarno motifs of 4 or more consecutive bases
+  only (in random 64% GC DNA even these are common, so expect little help there);
+- operon features: `same_strand_fraction`, `tight_fraction` (same-strand
+  neighbours at most 20 bp apart or overlapping) and `longest_strand_run`;
+- `kmer_uniqueness`: distinct / all 16-mers in the first 100 kb, about 1 for
+  ordinary DNA of any GC content and low for tandem repeats;
+- `coding_density_excess` (in the feature report): coding density without
+  transposons minus the median of the contig's own assembly.
+
+The feature report adds `auc.tsv`: per host, how well each feature separates
+bacterial from host contigs with at least 3 genes (1 = perfectly, 0.5 = not
+at all), and `medians.tsv`.
+
 ### False-positive diagnosis (`contam-filter diagnose`)
 
 Samples three groups of contigs from a test assembly: host contigs the method
 flagged, host contigs it did not flag, and bacterial contigs it flagged. Their
 genes are searched against all of Pfam (gathering cutoffs). `domains.tsv`
 ranks Pfam families by how much more often they occur on false positives than
-on unflagged host contigs; `summary.tsv` gives, per group, the fraction with a
+on unflagged host contigs (sampled with the same gene-count distribution as the
+false positives); `summary.tsv` gives, per group, the fraction with a
 transposon-related domain and the fraction that would still be flagged after
 transposon genes are left out of the coding density. Enabled by the
 `diagnose:` section of `config/calibration.yaml`.

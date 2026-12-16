@@ -1,0 +1,38 @@
+marker_id	name	element	evidence	recommendation	note
+PF00078	RVT_1	reverse transcriptase (LINE, retrovirus, Ty3)	enriched in plant, moss, fly false positives (diagnosis 2026-12-16)	transposon	also in bacterial group II introns and retrons (rare)
+PF07727	RVT_2	reverse transcriptase (Ty1/copia)	enriched (Arabidopsis)	transposon	
+PF13456	RVT_3	reverse transcriptase-like	enriched (Arabidopsis)	transposon	
+PF06817	RVT_thumb	reverse transcriptase thumb	enriched (human)	transposon	
+PF13966	zf-RVT	zinc-binding in reverse transcriptase	enriched (Arabidopsis)	transposon	
+PF17917	RT_RNaseH	RNase H of reverse transcriptase	enriched (Arabidopsis, moss)	transposon	
+PF17919	RT_RNaseH_2	RNase H of reverse transcriptase	enriched (Arabidopsis, moss)	transposon	
+PF27608	RNaseH_ERVK-8	RNase H of endogenous retrovirus K	enriched (human)	transposon	
+PF00665	rve	integrase core	enriched (Arabidopsis, moss)	transposon	also in ~2% of bacterial fragments (IS element integrases)
+PF17921	Integrase_H2C2	integrase zinc-binding	enriched (Arabidopsis, moss)	transposon	
+PF02022	Integrase_Zn	integrase zinc-binding	enriched (human)	transposon	
+PF22936	Pol_BBD	retrotransposon pol beta-barrel	enriched (Arabidopsis)	transposon	
+PF13976	gag_pre-integrs	gag-pre-integrase	enriched (Arabidopsis)	transposon	
+PF25597	SH3_retrovirus	retrotransposon SH3	enriched (Arabidopsis)	transposon	
+PF24626	SH3_Tf2-1	Ty3 retrotransposon SH3	enriched (Arabidopsis, moss)	transposon	
+PF08284	RVP_2	retroviral aspartic protease	enriched (Arabidopsis)	transposon	
+PF00077	RVP	retropepsin	curated	transposon	
+PF13975	gag-asp_proteas	gag-aspartyl protease	enriched (Arabidopsis)	transposon	
+PF03732	Retrotrans_gag	retrotransposon gag	curated	transposon	
+PF14223	Retrotran_gag_2	retrotransposon gag	enriched (Arabidopsis)	transposon	
+PF03078	ATHILA	ATHILA Ty3/gypsy (Arabidopsis)	enriched (Arabidopsis)	transposon	
+PF30863	PRO_PEG10-RTL1	Ty3/gypsy-derived protease	enriched (moss)	transposon	mammalian PEG10/RTL1 are domesticated host genes with this domain
+PF16297	RTL1-8_LDOC	Ty3/gypsy-derived gag	enriched (moss)	transposon	
+PF00098	zf-CCHC	gag zinc knuckle	enriched (Arabidopsis)	transposon	also in some cellular RNA-binding proteins
+PF14392	zf-CCHC_4	zinc knuckle	enriched (Arabidopsis)	transposon	
+PF03372	Exo_endo_phos	LINE endonuclease	curated (LINE-1 ORF2)	transposon	family also holds cellular AP endonucleases (bacterial xthA); 0.6% of bacterial fragments
+PF14529	Exo_endo_phos_2	LINE endonuclease	enriched (human)	transposon	
+PF02994	Transposase_22	LINE-1 ORF1	curated	transposon	
+PF00429	TLV_coat	retroviral envelope	curated	transposon	
+PF13804	HERV-K_env_2	HERV-K envelope	enriched (human)	transposon	
+PF42333	HERVK_SU	HERV-K envelope surface unit	enriched (human)	transposon	
+PF03184	DDE_1	DDE endonuclease (pogo/Tc1)	curated, eukaryotic DNA transposon	transposon	
+PF13358	DDE_3	DDE endonuclease	curated, eukaryotic DNA transposon	transposon	
+PF01359	Transposase_1	mariner transposase	curated, eukaryotic DNA transposon	transposon	
+PF00872	Transposase_mut	MuDR transposase	curated, plant DNA transposon	transposon	
+PF05699	Dimer_Tnp_hAT	hAT transposase dimerisation	curated, eukaryotic DNA transposon	transposon	
+PF03221	HTH_Tnp_Tc5	Tc5 transposase DNA-binding	curated, eukaryotic DNA transposon	transposon	

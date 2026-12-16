@@ -4,7 +4,10 @@ Takes one test assembly and the output of a per-contig method (e.g.
 gene_structure) and compares three groups of contigs:
 
 - host_fp: host contigs the method flagged (false positives);
-- host_tn: host contigs it did not flag (same assembly, for comparison);
+- host_tn: host contigs it did not flag (same assembly, for comparison),
+  sampled to match host_fp in gene count: a contig with more genes has more
+  chances to carry any protein family, so unmatched groups would overstate
+  enrichment;
 - contaminant_tp: bacterial contigs it flagged (what a true call looks like).
 
 A random sample of each group is gene-called again with Prodigal (same
@@ -90,13 +93,20 @@ def _read(path) -> list[dict]:
         return list(csv.DictReader(fh, delimiter="\t"))
 
 
+def _gene_bin(n_genes: int) -> int:
+    return min(n_genes, 15)  # 15 or more genes share one bin
+
+
 def choose(method_contigs, truth, n: int, seed: int = 1) -> dict[str, str]:
-    """contig -> group, with up to n random contigs per group."""
+    """contig -> group, with up to n random contigs per group; host_tn is drawn
+    with the same gene-count distribution as the sampled host_fp."""
     origin = {r["contig"]: r["origin"] for r in _read(truth)}
     pools: dict[str, list[str]] = defaultdict(list)
+    genes: dict[str, int] = {}
     for r in _read(method_contigs):
         if r.get("status", "scanned") != "scanned":
             continue
+        genes[r["contig"]] = int(r.get("n_genes", 0) or 0)
         flagged = r["flagged"] in ("1", "True", "true")
         contam = origin.get(r["contig"]) == "contaminant"
         if contam and flagged:
@@ -105,10 +115,27 @@ def choose(method_contigs, truth, n: int, seed: int = 1) -> dict[str, str]:
             pools["host_fp" if flagged else "host_tn"].append(r["contig"])
     rng = random.Random(seed)
     chosen = {}
-    for g in GROUPS:
+    for g in ("host_fp", "contaminant_tp"):
         pool = pools.get(g, [])
         for c in rng.sample(pool, min(n, len(pool))):
             chosen[c] = g
+    # host_tn matched to host_fp by gene count (unmatched if there are no false positives)
+    want: dict[int, int] = defaultdict(int)
+    for c, g in chosen.items():
+        if g == "host_fp":
+            want[_gene_bin(genes[c])] += 1
+    tn_by_bin: dict[int, list[str]] = defaultdict(list)
+    for c in pools.get("host_tn", []):
+        tn_by_bin[_gene_bin(genes[c])].append(c)
+    if want:
+        for b, k in want.items():
+            pool = tn_by_bin.get(b, [])
+            for c in rng.sample(pool, min(k, len(pool))):
+                chosen[c] = "host_tn"
+    else:
+        pool = pools.get("host_tn", [])
+        for c in rng.sample(pool, min(n, len(pool))):
+            chosen[c] = "host_tn"
     return chosen
 
 
