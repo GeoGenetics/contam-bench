@@ -10,3 +10,5 @@ dist/
 # large marker libraries are built locally, not committed
 resources/markers/*.hmm
 resources/markers/*.HMM
+*.log
+*.patch

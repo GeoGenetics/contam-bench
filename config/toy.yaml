@@ -14,6 +14,16 @@ experiments:
     hosts: config/toy_eukaryote_panel.tsv
     contaminants: config/toy_contaminants.tsv
     methods: [marker_scan]
+  toy_calibration:            # fragmented host + gene-structure methods + feature report
+    hosts: config/toy_eukaryote_panel.tsv
+    contaminants: config/toy_contaminants.tsv
+    features_from: marker_scan
+    methods: [marker_scan, gene_structure, gene_structure_combined]
+    spikein:
+      fractions: [0.2]
+      seeds: [1]
+      median_len: 3000
+      fragment_host: true
   human_in_bacteria:
     hosts: config/toy_bacteria_hosts.tsv
     contaminants: config/toy_human.tsv
@@ -29,6 +39,18 @@ methods:
     min_contig_len: 1000
     min_markers: 1
     threads: 1
+  gene_structure:
+    features_from: marker_scan
+    mode: structure
+    min_genes: 3
+    min_coding_density: 0.7
+    min_rbs_fraction: 0.3
+  gene_structure_combined:
+    features_from: marker_scan
+    mode: either
+    min_genes: 3
+    min_coding_density: 0.7
+    min_rbs_fraction: 0.3
   human_scan:
     reference: tests/data/toy_human.fa
     preset: asm10

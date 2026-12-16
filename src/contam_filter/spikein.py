@@ -4,6 +4,13 @@ Fragments of bacterial genomes are added to a eukaryotic assembly as extra
 contigs. Contig lengths follow a log-normal distribution, and the total added
 length is a chosen fraction of the eukaryotic assembly length. A truth table
 records the origin of every contig.
+
+With fragment_host, the host assembly is first cut into pieces with the same
+length distribution as the added fragments. Chromosome-level hosts otherwise
+give a per-contig method only a few dozen, very long host contigs to judge, and
+say little about false positives on the short contigs of draft assemblies
+(e.g. PhyloNorway). Organelle sequences named in the assembly report are kept
+whole, so the scan still recognises and skips them.
 """
 
 from __future__ import annotations
@@ -14,6 +21,24 @@ import random
 from pathlib import Path
 
 from .fasta import read_fasta, write_fasta
+from .organelles import organelle_ids
+
+
+def _cut(name: str, seq: str, rng: random.Random, median_len: int, sigma: float,
+         min_len: int) -> list[tuple[str, str]]:
+    """Cut one sequence into consecutive log-normal pieces; a remainder shorter
+    than min_len joins the last piece. Pieces that are all N are dropped."""
+    out, pos, n = [], 0, 0
+    while pos < len(seq):
+        length = max(min_len, int(rng.lognormvariate(math.log(median_len), sigma)))
+        if len(seq) - (pos + length) < min_len:
+            length = len(seq) - pos
+        piece = seq[pos : pos + length]
+        pos += length
+        if piece.strip("Nn"):
+            n += 1
+            out.append((f"{name}__p{n:06d}", piece))
+    return out
 
 
 def spike_in(
@@ -26,9 +51,22 @@ def spike_in(
     median_len: int = 5000,
     sigma: float = 0.8,
     min_len: int = 1000,
+    fragment_host: bool = False,
+    assembly_report: str | Path | None = None,
 ) -> None:
     rng = random.Random(seed)
     euk = list(read_fasta(eukaryote_fasta))
+    if fragment_host:
+        keep = organelle_ids(assembly_report)
+        keep_base = {k.split(".")[0] for k in keep}
+        frag_rng = random.Random(f"host:{seed}")
+        pieces = []
+        for name, seq in euk:
+            if name in keep or name.split(".")[0] in keep_base:
+                pieces.append((name, seq))
+                continue
+            pieces.extend(_cut(name, seq, frag_rng, median_len, sigma, min_len))
+        euk = pieces
     euk_len = sum(len(s) for _, s in euk)
     # every contaminant sequence of at least min_len, chosen with probability
     # proportional to its length (whole genomes are not concatenated: human is 3 Gb)

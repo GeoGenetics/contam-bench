@@ -7,7 +7,7 @@ name = "contam-filter"
 dynamic = ["version"]
 description = "Lightweight filters for bacterial contamination in eukaryotic genome assemblies"
 requires-python = ">=3.10"
-dependencies = ["pyrodigal>=3", "pyhmmer>=0.10", "mappy>=2.24"]
+dependencies = ["pyrodigal>=3", "pyhmmer>=0.10", "mappy>=2.24", "numpy"]
 
 [project.optional-dependencies]
 dev = ["pytest", "snakemake>=8"]

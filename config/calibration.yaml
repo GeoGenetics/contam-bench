@@ -1,0 +1,46 @@
+# Calibration of the gene-structure thresholds on Dandy.
+#   snakemake -s workflow/Snakefile --configfile config/calibration.yaml -c 32 --resources ncbi=2
+# Contaminants are the 54 bacteria of the marker-validation panel, so the
+# benchmark contaminants (picked with that panel excluded) stay unseen until
+# the chosen thresholds are tested on them. Host assemblies are cut into
+# pieces like the contaminant fragments, so false positives are measured on
+# hundreds of thousands of short host contigs, not a few dozen chromosomes.
+outdir: /projects/caeg/scratch/qct100/contam-bench/calibration
+genomes_dir: /projects/caeg/scratch/qct100/contam-bench/validation/genomes
+
+spikein:
+  fractions: [0.05]
+  seeds: [2]
+  median_len: 5000
+  sigma: 0.8
+  min_len: 1000
+  fragment_host: true
+
+experiments:
+  calibration:
+    hosts: config/eukaryote_panel.tsv
+    contaminants: config/validation_panel.tsv
+    contaminant_group: bacteria          # the panel also lists the 8 eukaryotes
+    features_from: marker_scan_extended  # writes features/calibration/{grid,quantiles}.tsv
+    methods: [marker_scan_extended, gene_structure, gene_structure_combined]
+
+methods:
+  marker_scan_extended:
+    hmm_library: /projects/caeg/scratch/qct100/contam-bench/validation/resources/TIGRFAMs_15.0_HMM.LIB.gz
+    markers_table: resources/markers/bac120_organelle_screen.tsv
+    recommendation: [core, extended]
+    min_contig_len: 1000
+    min_markers: 3
+    threads: 8
+  gene_structure:              # provisional thresholds; replaced after calibration
+    features_from: marker_scan_extended
+    mode: structure
+    min_genes: 3
+    min_coding_density: 0.7
+    min_rbs_fraction: 0.3
+  gene_structure_combined:     # marker OR gene structure
+    features_from: marker_scan_extended
+    mode: either
+    min_genes: 3
+    min_coding_density: 0.7
+    min_rbs_fraction: 0.3
