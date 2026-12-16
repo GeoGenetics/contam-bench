@@ -39,6 +39,8 @@ wildcard_constraints:
 rule all:
     input:
         OUT / "report" / "families.tsv",
+        OUT / "report" / "panel_qc.tsv",
+        OUT / "report" / "rarefaction.tsv",
 
 
 rule download_pfam:
@@ -148,23 +150,26 @@ rule screen_eukaryote:
 
 
 rule core_marker_hmms:
-    """The 17 core bac120 markers (TIGRFAM, trusted cutoffs) for panel quality control."""
+    """Panel quality-control markers (TIGRFAM, trusted cutoffs): the 11 core bac120
+    markers that no clean eukaryote protein passes. tig, yqgF, radA (land plants,
+    via plastid-targeted nuclear genes) and smpB, uvrB, uvrC (red algae, diatoms,
+    cryptophytes) pass in clean genomes' annotated proteins and are left out."""
     input:
         library=config["tigrfam_library"],
-        table=config["markers_table"],
+        table=config["qc_markers_table"],
     output:
         OUT / "resources" / "core_markers.hmm",
     log:
         OUT / "logs" / "core_marker_hmms.log",
     shell:
         "contam-filter select-hmms {input.library} --markers-table {input.table} "
-        "--recommendation core -o {output} 2> {log}"
+        "--recommendation qc -o {output} 2> {log}"
 
 
 rule qc_eukaryote:
-    """Core markers in a panel eukaryote's proteins: 3 or more distinct markers
-    mean bacterial contamination in that genome, which would wrongly remove
-    bacteria-only families (seen for Ectocarpus and Sphagnum, December 2026)."""
+    """QC markers in a panel eukaryote's proteins: any of them means bacterial
+    contamination in that genome, which would wrongly remove bacteria-only
+    families (Ectocarpus: 9 markers, Sphagnum: dnaA; December 2026)."""
     input:
         faa=PROTEINS / "{acc}.faa.gz",
         hmms=OUT / "resources" / "core_markers.hmm",
