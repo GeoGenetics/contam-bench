@@ -2,14 +2,17 @@
 
 A request table lists what is wanted, one row per taxon or accession:
 
-    group      lineage      query                    n   level
+    group      lineage      query                    n   level      source
     bacteria   Bacillota    Bacillota                3   complete
     eukaryote  vertebrate   GCF_009914755.1          1
     eukaryote  plant        Arabidopsis thaliana     1
+    eukaryote  brown_alga   Phaeophyceae             1              genbank
 
 - query is a taxon name or an assembly accession (GCF_/GCA_).
 - For taxa, `datasets summary genome taxon` is asked for all RefSeq reference
-  genomes (optionally only at the given assembly level). NCBI returns them
+  genomes (optionally only at the given assembly level). With source
+  "genbank", for lineages without a RefSeq genome, it is asked for GenBank
+  assemblies instead (any, not only reference genomes). NCBI returns them
   sorted by name, so they are shuffled with a fixed seed (per taxon), and the
   first n genomes from different genera are taken. The same seed and the same
   NCBI data give the same panel.
@@ -36,7 +39,15 @@ def _run(cmd: list[str]) -> str:
 
 
 def _summary(args: list[str], runner: Runner) -> list[dict]:
-    out = runner(["datasets", "summary", "genome", *args, "--as-json-lines"])
+    """Genome summaries; a query NCBI rejects (unknown taxon, no genomes) gives a
+    warning and no genomes instead of stopping the whole panel."""
+    try:
+        out = runner(["datasets", "summary", "genome", *args, "--as-json-lines"])
+    except subprocess.CalledProcessError as e:
+        msg = (e.stderr or "").strip().splitlines()
+        print(f"warning: datasets failed for {' '.join(args[:2])}: {msg[-1] if msg else e}",
+              file=sys.stderr)
+        return []
     return [json.loads(line) for line in out.splitlines() if line.strip()]
 
 
@@ -53,8 +64,10 @@ def _genus(name: str) -> str:
 
 
 def pick(request: str | Path, out: str | Path, limit: str = "all", seed: int = 1,
-         runner: Runner = _run, exclude: set[str] | None = None) -> list[dict]:
-    """exclude: accessions not to pick (e.g. genomes already used to validate markers)."""
+         runner: Runner = _run, exclude: set[str] | None = None,
+         annotated: bool = False) -> list[dict]:
+    """exclude: accessions not to pick (e.g. genomes already used to validate markers).
+    annotated: only genomes with an NCBI annotation (protein set), for protein screens."""
     skip = {a.split(".")[0] for a in (exclude or set())}
     with open(request) as fh:
         wanted = list(csv.DictReader(fh, delimiter="\t"))
@@ -65,9 +78,15 @@ def pick(request: str | Path, out: str | Path, limit: str = "all", seed: int = 1
         if query.startswith(("GCF_", "GCA_")):
             recs = _summary(["accession", query], runner)
         else:
-            args = ["taxon", query, "--reference", "--assembly-source", "RefSeq", "--limit", str(limit)]
+            source = (w.get("source") or "refseq").strip().lower()
+            if source == "genbank":
+                args = ["taxon", query, "--assembly-source", "GenBank", "--limit", str(limit)]
+            else:
+                args = ["taxon", query, "--reference", "--assembly-source", "RefSeq", "--limit", str(limit)]
             if w.get("level"):
                 args += ["--assembly-level", w["level"]]
+            if annotated:
+                args.append("--annotated")
             recs = _summary(args, runner)
             random.Random(f"{seed}:{query}").shuffle(recs)
         chosen, genera = [], set()

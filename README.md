@@ -69,6 +69,29 @@ amount of bacterial DNA (roughly 250 kb or more), not the percentage: 1% of
 yeast or Plasmodium was missed. Core + extended markers give ~30% more recall
 than core alone, still without false positives.
 
+### Bacteria-only protein families (`workflow/families.smk`)
+
+The 23 markers are phylogenetic markers: universal and single-copy, so a
+bacterial genome carries one about every 250 kb. A contamination marker only
+needs to be absent from eukaryotic nuclei and organelles and common in
+bacteria. `families.smk` tests every Pfam family for this on NCBI's annotated
+protein sets:
+
+1. all of Pfam against the 54 validation bacteria (gathering cutoffs);
+2. families passing in at least one bacterium against a broad eukaryote panel
+   (`config/eukaryote_screen_request.tsv`: ~80 genomes over 58 lineages, picked
+   with `pick-genomes --annotated`, the 8 calibration hosts excluded so they
+   stay an independent test) and all RefSeq mitochondrion and plastid proteins;
+3. `family-report`: a family is kept when it passes in at least 5% of the
+   bacteria, in no eukaryote and no organelle (Paulinella excluded), and its
+   best eukaryote and organelle scores stay below 80% of its cutoff.
+
+Outputs (`report/`): `families.tsv` (every family with its decision:
+keep, eukaryote, organelle, near_cutoff, rare_in_bacteria), `bacteria_only.tsv`
+(the kept families as a markers table) and `coverage.tsv` (per bacterium, the
+fraction of its proteins carrying a kept family; with fraction f, a contig with
+k genes carries at least one with probability about 1 - (1 - f)^k).
+
 ### Gene structure (`contam-filter gene-structure`)
 
 Bacterial genomes are ~85-90% protein-coding, have no introns, and most genes

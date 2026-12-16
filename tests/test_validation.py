@@ -109,3 +109,35 @@ def test_pick_genomes_spreads_genera(tmp_path):
     assert rows[-1]["accession"] == "GCF_009914755.1"        # accession queries kept as given
     pick(req, tmp_path / "again.tsv", runner=fake)            # same seed, same panel
     assert (tmp_path / "again.tsv").read_text() == out.read_text()
+
+
+def test_pick_genomes_survives_a_failing_query(tmp_path, capsys):
+    import subprocess
+
+    def fake(cmd):
+        if "Nonexistia" in cmd:
+            raise subprocess.CalledProcessError(1, cmd, stderr="Error: taxonomy name not found")
+        return json.dumps({"accession": "GCF_9.1", "organism": {"organismName": "Daphnia pulex"}}) + "\n"
+
+    req = tmp_path / "req.tsv"
+    req.write_text("group\tlineage\tquery\tn\tlevel\n"
+                   "eukaryote\tx\tNonexistia\t1\t\n"
+                   "eukaryote\tcrustacean\tBranchiopoda\t1\t\n")
+    rows = pick(req, tmp_path / "p.tsv", runner=fake, annotated=True)
+    assert [r["accession"] for r in rows] == ["GCF_9.1"]
+    assert "taxonomy name not found" in capsys.readouterr().err
+
+
+def test_pick_genomes_genbank_source(tmp_path):
+    seen = []
+
+    def fake(cmd):
+        seen.append(cmd)
+        return json.dumps({"accession": "GCA_7.1", "organism": {"organismName": "Ectocarpus sp."}}) + "\n"
+
+    req = tmp_path / "req.tsv"
+    req.write_text("group\tlineage\tquery\tn\tlevel\tsource\n"
+                   "eukaryote\tbrown_alga\tPhaeophyceae\t1\t\tgenbank\n")
+    rows = pick(req, tmp_path / "p.tsv", runner=fake, annotated=True)
+    assert rows[0]["accession"] == "GCA_7.1"
+    assert "GenBank" in seen[0] and "--reference" not in seen[0] and "--annotated" in seen[0]

@@ -1,0 +1,59 @@
+group	lineage	query	n	level	source
+eukaryote	mammal	Mammalia	4		
+eukaryote	bird	Aves	3		
+eukaryote	reptile	Lepidosauria	1		
+eukaryote	reptile	Testudines	1		
+eukaryote	amphibian	Amphibia	2		
+eukaryote	ray-finned_fish	Actinopterygii	3		
+eukaryote	cartilaginous_fish	Chondrichthyes	1		
+eukaryote	tunicate	Tunicata	1		
+eukaryote	echinoderm	Echinodermata	1		
+eukaryote	insect	Diptera	1		
+eukaryote	insect	Hymenoptera	1		
+eukaryote	insect	Lepidoptera	1		
+eukaryote	insect	Coleoptera	1		
+eukaryote	insect	Hemiptera	1		
+eukaryote	arachnid	Arachnida	1		
+eukaryote	crustacean	Branchiopoda	1		
+eukaryote	nematode	Nematoda	2		
+eukaryote	mollusc	Mollusca	2		
+eukaryote	annelid	Annelida	1		
+eukaryote	flatworm	Platyhelminthes	1		
+eukaryote	cnidarian	Cnidaria	1		
+eukaryote	sponge	Porifera	1		
+eukaryote	choanoflagellate	Choanoflagellata	1		
+eukaryote	fungus_yeast	Saccharomycotina	2		
+eukaryote	fungus_ascomycete	Pezizomycotina	3		
+eukaryote	fungus_basidiomycete	Basidiomycota	2		
+eukaryote	fungus_early	Mucoromycota	1		
+eukaryote	fungus_early	Chytridiomycota	1		
+eukaryote	microsporidia	Microsporidia	2		
+eukaryote	eudicot	Fabales	1		
+eukaryote	eudicot	Brassicales	1		
+eukaryote	eudicot	Asterales	1		
+eukaryote	eudicot	Solanales	1		
+eukaryote	eudicot	Caryophyllales	1		
+eukaryote	eudicot	Malpighiales	1		
+eukaryote	eudicot	Rosales	1		
+eukaryote	monocot	Poaceae	2		
+eukaryote	monocot	Asparagales	1		
+eukaryote	gymnosperm	Acrogymnospermae	1		
+eukaryote	fern	Polypodiopsida	1		
+eukaryote	moss	Bryophyta	1		genbank
+eukaryote	liverwort	Marchantiophyta	1		genbank
+eukaryote	green_alga	Chlorophyta	3		
+eukaryote	red_alga	Rhodophyta	2		
+eukaryote	diatom	Bacillariophyta	2		
+eukaryote	brown_alga	Phaeophyceae	1		genbank
+eukaryote	oomycete	Oomycota	2		
+eukaryote	haptophyte	Haptophyta	1		
+eukaryote	cryptophyte	Cryptophyceae	1		
+eukaryote	apicomplexa	Apicomplexa	3		
+eukaryote	ciliate	Ciliophora	1		
+eukaryote	dinoflagellate	Dinophyceae	1		genbank
+eukaryote	kinetoplastid	Kinetoplastea	2		
+eukaryote	amoebozoa	Amoebozoa	2		
+eukaryote	heterolobosea	Heterolobosea	1		
+eukaryote	metamonad	Fornicata	1		
+eukaryote	metamonad	Parabasalia	1		
+eukaryote	rhizaria	Rhizaria	1		genbank
