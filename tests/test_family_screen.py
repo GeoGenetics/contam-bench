@@ -77,3 +77,12 @@ def test_family_screen_and_report(tmp_path):
     for f in mito_pass:
         if f in fams2:
             assert fams2[f]["decision"] == "keep" and fams2[f]["excluded_organelle_passing"]
+
+
+def test_report_reads_very_long_organism_lists(tmp_path):
+    from contam_filter.family_screen import _read
+    f = tmp_path / "families.tsv"
+    many = ";".join(f"Species number{i}" for i in range(20000))  # > 128 kB in one field
+    f.write_text("family\tname\tga\tbest_score\tn_passing\tpassing_organisms\n"
+                 f"PF00016\tRuBisCO_large\t25.0\t900.0\t20000\t{many}\n")
+    assert len(_read(f)[0]["passing_organisms"].split(";")) == 20000
