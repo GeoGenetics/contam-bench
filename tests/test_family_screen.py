@@ -1,0 +1,79 @@
+"""Family screen on toy protein sets: bacteria-only families, exclusions, coverage."""
+
+import csv
+from pathlib import Path
+
+import pyrodigal
+
+from contam_filter.family_screen import candidates, load_hmms, report, screen
+from contam_filter.fasta import read_fasta
+
+DATA = Path(__file__).parent / "data"
+
+
+def _rows(p):
+    return list(csv.DictReader(open(p), delimiter="\t"))
+
+
+def _proteome(fasta, out, organism=None, only=None):
+    finder = pyrodigal.GeneFinder(meta=True)
+    with open(out, "w") as fh:
+        for name, seq in read_fasta(fasta):
+            if only and name not in only:
+                continue
+            for i, g in enumerate(finder.find_genes(seq.encode()), 1):
+                tag = f" [{organism}]" if organism else ""
+                fh.write(f">{name}_{i} protein{tag}\n{g.translate().rstrip('*')}\n")
+
+
+def test_family_screen_and_report(tmp_path):
+    # toy library with Pfam-style gathering cutoffs
+    lib = tmp_path / "lib.hmm"
+    lib.write_text((DATA / "toy_markers.hmm").read_text().replace("\nTC ", "\nGA    50.00 50.00;\nTC "))
+    hmms = load_hmms(lib)
+
+    bact = tmp_path / "bact.faa"
+    _proteome(DATA / "toy_bacterium.fa", bact)
+    euk = tmp_path / "euk.faa"
+    _proteome(DATA / "toy_eukaryote.fa", euk, only={"toy_euk_chr1", "toy_euk_chr2"})
+    mito = tmp_path / "mito.faa"
+    _proteome(DATA / "toy_eukaryote.fa", mito, organism="Toyus mitochondrialis", only={"toy_euk_mito"})
+
+    screens = tmp_path / "screens"
+    screen(bact, hmms, screens / "bacteria" / "B1", protein_hits=True)
+    screen(euk, hmms, screens / "eukaryotes" / "E1")
+    screen(mito, hmms, screens / "organelles" / "mitochondrion", organisms=True)
+
+    b = _rows(screens / "bacteria" / "B1" / "families.tsv")
+    assert any(int(r["n_passing"]) > 0 for r in b)
+    assert _rows(screens / "bacteria" / "B1" / "proteins.tsv")
+    m = _rows(screens / "organelles" / "mitochondrion" / "families.tsv")
+    mito_pass = {r["family"] for r in m if int(r["n_passing"]) > 0}
+    assert all("Toyus mitochondrialis" in r["passing_organisms"]
+               for r in m if int(r["n_passing"]) > 0)
+
+    n = candidates([screens / "bacteria" / "B1"], tmp_path / "cand.tsv")
+    assert n >= 1
+
+    stats = report({str(screens / "bacteria" / "B1"): ("toy", "Toy bacterium")},
+                   {str(screens / "eukaryotes" / "E1"): ("toy", "Toy eukaryote")},
+                   [str(screens / "organelles" / "mitochondrion")], tmp_path / "rep")
+    fams = {r["family"]: r for r in _rows(tmp_path / "rep" / "families.tsv")}
+    for f in mito_pass:  # families on the mitochondrial contig are not bacteria-only
+        if f in fams:
+            assert fams[f]["decision"] == "organelle"
+    kept = _rows(tmp_path / "rep" / "bacteria_only.tsv")
+    assert kept and all(fams[k["marker_id"]]["decision"] == "keep" for k in kept)
+    cov = _rows(tmp_path / "rep" / "coverage.tsv")
+    assert 0 < float(cov[0]["fraction"]) <= 1
+    assert stats["keep"] == len(kept)
+
+    # excluding the organism turns the organelle hit into an excluded one
+    report({str(screens / "bacteria" / "B1"): ("toy", "Toy bacterium")},
+           {str(screens / "eukaryotes" / "E1"): ("toy", "Toy eukaryote")},
+           [str(screens / "organelles" / "mitochondrion")], tmp_path / "rep2",
+           exclude_organisms=("Toyus",))
+    fams2 = {r["family"]: r for r in _rows(tmp_path / "rep2" / "families.tsv")}
+    for f in mito_pass:
+        if f in fams2:
+            assert fams2[f]["decision"] == "keep" and fams2[f]["excluded_organelle_passing"]

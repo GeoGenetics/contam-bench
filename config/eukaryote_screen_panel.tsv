@@ -1,0 +1,84 @@
+group	lineage	accession	organism
+eukaryote	mammal	GCF_002837175.3	Physeter macrocephalus
+eukaryote	mammal	GCF_026419965.1	Kogia breviceps
+eukaryote	mammal	GCF_019054845.1	Dipodomys spectabilis
+eukaryote	mammal	GCF_903995435.1	Acomys russatus
+eukaryote	bird	GCF_000687285.1	Phaethon lepturus
+eukaryote	bird	GCF_964188355.1	Buteo buteo
+eukaryote	bird	GCF_000710305.1	Buceros rhinoceros silvestris
+eukaryote	reptile	GCF_023053635.1	Elgaria multicarinata webbii
+eukaryote	reptile	GCF_965140235.1	Caretta caretta
+eukaryote	amphibian	GCF_031143425.1	Pleurodeles waltl
+eukaryote	amphibian	GCF_027358695.1	Spea bombifrons
+eukaryote	ray-finned_fish	GCF_041902795.1	Electrophorus electricus
+eukaryote	ray-finned_fish	GCF_043641665.1	Enoplosus armatus
+eukaryote	ray-finned_fish	GCF_052324685.1	Brachyhypopomus gauderio
+eukaryote	cartilaginous_fish	GCF_010909765.2	Amblyraja radiata
+eukaryote	tunicate	GCF_964204865.1	Styela clava
+eukaryote	echinoderm	GCF_054643075.1	Acanthaster planci
+eukaryote	insect	GCF_001853355.1	Bactrocera latifrons
+eukaryote	insect	GCF_051020975.1	Osmia lignaria lignaria
+eukaryote	insect	GCF_037043105.1	Vanessa tameamea
+eukaryote	insect	GCF_015345945.1	Tribolium madens
+eukaryote	insect	GCF_005508785.2	Acyrthosiphon pisum
+eukaryote	arachnid	GCF_048544385.1	Mastigoproctus giganteus
+eukaryote	crustacean	GCF_021234035.1	Daphnia pulicaria
+eukaryote	nematode	GCF_031761385.1	Necator americanus
+eukaryote	nematode	GCF_000004555.2	Caenorhabditis briggsae
+eukaryote	mollusc	GCF_041381155.1	Argopecten irradians
+eukaryote	mollusc	GCF_032854445.1	Liolophura sinensis
+eukaryote	annelid	GCF_000326865.2	Helobdella robusta
+eukaryote	flatworm	GCF_000524195.1	Echinococcus granulosus
+eukaryote	cnidarian	GCF_964200805.1	Pocillopora damicornis
+eukaryote	sponge	GCF_964019385.1	Sycon ciliatum
+eukaryote	choanoflagellate	GCF_000188695.1	Salpingoeca rosetta
+eukaryote	fungus_yeast	GCF_947241705.1	Saccharomyces mikatae IFO 1815
+eukaryote	fungus_yeast	GCF_029532465.1	Lipomyces tetrasporus
+eukaryote	fungus_ascomycete	GCF_028828025.1	Penicillium rubens
+eukaryote	fungus_ascomycete	GCF_002847485.1	Aspergillus campestris IBT 28561
+eukaryote	fungus_ascomycete	GCF_013368755.1	Talaromyces rugulosus
+eukaryote	fungus_basidiomycete	GCF_000300595.1	Phanerochaete carnosa HHB-10118-sp
+eukaryote	fungus_basidiomycete	GCF_000344685.1	Gloeophyllum trabeum ATCC 11539
+eukaryote	fungus_early	GCF_025094135.1	Mucor mucedo
+eukaryote	fungus_early	GCF_000203795.2	Batrachochytrium dendrobatidis JAM81
+eukaryote	microsporidia	GCF_000803265.1	Ordospora colligata OC4
+eukaryote	microsporidia	GCF_000146465.1	Encephalitozoon intestinalis ATCC 50506
+eukaryote	eudicot	GCF_033153095.1	Gastrolobium bilobum
+eukaryote	eudicot	GCF_000004255.2	Arabidopsis lyrata subsp. lyrata
+eukaryote	eudicot	GCF_001531365.2	Cynara cardunculus var. scolymus
+eukaryote	eudicot	GCF_003576645.1	Ipomoea triloba
+eukaryote	eudicot	GCF_048544455.1	Silene latifolia
+eukaryote	eudicot	GCF_937616625.2	Mercurialis annua
+eukaryote	eudicot	GCF_000184155.1	Fragaria vesca subsp. vesca
+eukaryote	monocot	GCF_034140825.1	Oryza sativa Japonica Group
+eukaryote	monocot	GCF_022539505.1	Lolium rigidum
+eukaryote	monocot	GCF_001605985.2	Dendrobium catenatum
+eukaryote	gymnosperm	GCF_028583015.1	Wollemia nobilis
+eukaryote	fern	GCF_043228905.1	Azolla caroliniana
+eukaryote	moss	GCA_965153435.1	Sphagnum balticum
+eukaryote	liverwort	GCA_039105155.1	Marchantia polymorpha subsp. ruderalis
+eukaryote	green_alga	GCF_000151265.4	Micromonas pusilla CCMP1545
+eukaryote	green_alga	GCF_000733215.1	Auxenochlorella protothecoides
+eukaryote	green_alga	GCF_000611645.1	Monoraphidium neglectum
+eukaryote	red_alga	GCF_000091205.1	Cyanidioschyzon merolae strain 10D
+eukaryote	red_alga	GCF_000341285.1	Galdieria sulphuraria
+eukaryote	diatom	GCF_000149405.2	Thalassiosira pseudonana CCMP1335
+eukaryote	diatom	GCF_000150955.2	Phaeodactylum tricornutum CCAP 1055/1
+eukaryote	brown_alga	GCA_964200275.2	Ectocarpus sp. 12 AP-2014
+eukaryote	oomycete	GCF_000151545.1	Saprolegnia parasitica CBS 223.65
+eukaryote	oomycete	GCF_000520075.1	Aphanomyces astaci
+eukaryote	haptophyte	GCF_000372725.1	Emiliania huxleyi CCMP1516
+eukaryote	cryptophyte	GCF_000315625.1	Guillardia theta CCMP2712
+eukaryote	apicomplexa	GCF_900002385.2	Plasmodium yoelii
+eukaryote	apicomplexa	GCF_002999335.1	Cyclospora cayetanensis
+eukaryote	apicomplexa	GCF_000691945.2	Babesia microti strain RI
+eukaryote	ciliate	GCF_000220395.1	Ichthyophthirius multifiliis
+eukaryote	dinoflagellate	GCA_059712795.1	Symbiodinium thermophilum
+eukaryote	kinetoplastid	GCF_000002845.2	Leishmania braziliensis MHOM/BR/75/M2904
+eukaryote	kinetoplastid	GCF_003719485.1	Trypanosoma conorhini
+eukaryote	amoebozoa	GCF_000203815.1	Cavenderia fasciculata
+eukaryote	amoebozoa	GCF_000787575.1	Acytostelium subglobosum LB1
+eukaryote	heterolobosea	GCF_008403515.1	Naegleria fowleri
+eukaryote	metamonad	GCF_000002435.2	Giardia duodenalis
+eukaryote	metamonad	GCF_001839685.1	Tritrichomonas foetus
+eukaryote	rhizaria	GCA_000512085.1	Reticulomyxa filosa

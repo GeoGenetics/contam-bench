@@ -97,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--seed", type=int, default=1, help="seed for the random choice within a taxon")
     g.add_argument("--exclude", nargs="*", default=[],
                    help="panel tables (with an accession column) whose genomes must not be picked")
+    g.add_argument("--annotated", action="store_true",
+                   help="only genomes with an NCBI annotation (protein set)")
 
     c = sub.add_parser("gene-structure", help="flag contigs by gene structure (from scan contigs.tsv)")
     c.add_argument("contigs", help="contigs.tsv written by scan")
@@ -125,6 +127,32 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--min-rbs-fraction", type=float, default=0.3)
     d.add_argument("--cpus", type=int, default=1)
     d.add_argument("-o", "--outdir", required=True)
+
+    fs = sub.add_parser("family-screen", help="one protein set against a family library (Pfam)")
+    fs.add_argument("faa", help="protein FASTA (.gz allowed)")
+    fs.add_argument("--hmms", required=True)
+    fs.add_argument("--evalue", type=float, default=1e-5,
+                    help="report hits down to this E-value, also below the gathering cutoff")
+    fs.add_argument("--protein-hits", action="store_true", help="list passing protein-family pairs")
+    fs.add_argument("--organisms", action="store_true",
+                    help="record organisms of passing proteins ([Organism] in headers)")
+    fs.add_argument("--cpus", type=int, default=1)
+    fs.add_argument("-o", "--outdir", required=True)
+
+    fc = sub.add_parser("family-candidates", help="families passing in at least one bacterium")
+    fc.add_argument("screens", nargs="+", help="bacterial family-screen output folders")
+    fc.add_argument("-o", "--out", required=True)
+
+    fr = sub.add_parser("family-report", help="bacteria-only families and coverage")
+    fr.add_argument("--bacteria-panel", required=True)
+    fr.add_argument("--eukaryote-panel", required=True)
+    fr.add_argument("--screens", required=True,
+                    help="folder with bacteria/<acc>, eukaryotes/<acc>, organelles/<kind>")
+    fr.add_argument("--organelles", nargs="*", default=["mitochondrion", "plastid"])
+    fr.add_argument("--exclude-organism", nargs="*", default=["Paulinella"])
+    fr.add_argument("--min-bacteria-fraction", type=float, default=0.05)
+    fr.add_argument("--min-margin", type=float, default=0.2)
+    fr.add_argument("-o", "--outdir", required=True)
 
     a = p.parse_args(argv)
 
@@ -161,6 +189,27 @@ def main(argv: list[str] | None = None) -> int:
         from .diagnose import diagnose
         diagnose(a.fasta, a.method_contigs, a.truth, a.pfam, a.outdir, a.n, a.seed, a.cpus,
                  a.min_genes, a.min_coding_density, a.min_rbs_fraction)
+    elif a.cmd == "family-screen":
+        from .family_screen import load_hmms as _lh, screen
+        screen(a.faa, _lh(a.hmms), a.outdir, a.evalue, a.cpus, a.protein_hits, a.organisms)
+    elif a.cmd == "family-candidates":
+        from .family_screen import candidates
+        print(f"{candidates(a.screens, a.out)} candidate families")
+    elif a.cmd == "family-report":
+        import csv as _csv
+        from pathlib import Path as _P
+        from .family_screen import report
+
+        def panel(path, group, sub_dir):
+            with open(path) as fh:
+                return {str(_P(a.screens) / sub_dir / r["accession"]): (r["lineage"], r["organism"])
+                        for r in _csv.DictReader(fh, delimiter="\t") if r["group"] == group}
+        stats = report(panel(a.bacteria_panel, "bacteria", "bacteria"),
+                       panel(a.eukaryote_panel, "eukaryote", "eukaryotes"),
+                       [str(_P(a.screens) / "organelles" / k) for k in a.organelles],
+                       a.outdir, a.min_bacteria_fraction, a.min_margin, tuple(a.exclude_organism))
+        for k, v in stats.items():
+            print(f"{k}\t{v}")
     elif a.cmd == "evaluate":
         from .evaluate import evaluate, write_row
         write_row(evaluate(a.truth, a.contigs, a.testset, a.method), a.out)
@@ -187,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
         for f in a.exclude:
             with open(f) as fh:
                 excl |= {r["accession"] for r in _csv.DictReader(fh, delimiter="\t")}
-        pick(a.request, a.out, a.limit, a.seed, exclude=excl)
+        pick(a.request, a.out, a.limit, a.seed, exclude=excl, annotated=a.annotated)
     return 0
 
 
