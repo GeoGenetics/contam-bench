@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import csv
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -36,6 +37,9 @@ import pyhmmer
 from .fasta import read_fasta
 
 ALPHABET = pyhmmer.easel.Alphabet.amino()
+# passing_organisms can list thousands of species (e.g. rbcL in plastids),
+# beyond the csv module's default 128 kB per field
+csv.field_size_limit(sys.maxsize)
 FAMILY_COLUMNS = ["family", "name", "ga", "best_score", "n_passing", "passing_organisms"]
 _ORG = re.compile(r"\[([^\[\]]+)\]\s*$")
 
