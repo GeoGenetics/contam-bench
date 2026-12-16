@@ -1,0 +1,12 @@
+marker_id	gene	recommendation	note
+TIGR00362	dnaA	qc	no eukaryote protein passes (83-genome protein screen, Dec 2026)
+TIGR00663	dnaN	qc	no eukaryote protein passes
+TIGR01391	dnaG	qc	no eukaryote protein passes
+TIGR01128	holA	qc	no eukaryote protein passes
+TIGR00088	trmD	qc	no eukaryote protein passes
+TIGR00084	ruvA	qc	no eukaryote protein passes
+TIGR00635	ruvB	qc	no eukaryote protein passes
+TIGR00615	recR	qc	no eukaryote protein passes
+TIGR01953	nusA	qc	no eukaryote protein passes
+TIGR00922	nusG	qc	no eukaryote protein passes
+TIGR03725	tsaB	qc	no eukaryote protein passes

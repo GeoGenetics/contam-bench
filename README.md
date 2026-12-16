@@ -94,10 +94,16 @@ protein sets:
    bacteria, in no eukaryote and no organelle (Paulinella excluded), and its
    best eukaryote and organelle scores stay below 80% of its cutoff.
 
-Panel quality control: before the report, the 17 core bac120 markers are
-searched in each panel eukaryote's proteins (trusted cutoffs); a genome with 3
-or more distinct core markers carries bacterial contamination and is left out
-(`report/panel_qc.tsv`). In the first run (December 2026) the brown alga
+Panel quality control: before the report, 11 core bac120 markers
+(`resources/markers/panel_qc_markers.tsv`: dnaA, dnaN, dnaG, holA, trmD, ruvA,
+ruvB, recR, nusA, nusG, tsaB) are searched in each panel eukaryote's proteins
+(trusted cutoffs); any of them means bacterial contamination and the genome is
+left out (`report/panel_qc.tsv`). The other 6 core markers are not used: tig,
+yqgF and radA pass in the annotated proteins of every land plant (plastid-
+targeted nuclear genes), and smpB, uvrB and uvrC in red algae, diatoms and
+Guillardia. Our DNA-based marker validation missed this because Prodigal
+splits intron-containing genes into low-scoring pieces; intron-poor genomes
+(red algae, diatoms) would be wrongly flagged by these six on DNA too. In the first run (December 2026) the brown alga
 *Ectocarpus* sp. (GCA_964200275.2) alone removed 1,386 families (DNA
 polymerase III beta, NusA, RuvA/B, PriA...) and the moss *Sphagnum balticum*
 (GCA_965153435.1) 107 (DnaA, ParB, FliD...); without them 2,655 families are
