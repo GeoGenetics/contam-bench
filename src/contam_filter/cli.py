@@ -160,6 +160,19 @@ def main(argv: list[str] | None = None) -> int:
     fr.add_argument("--qc-min-markers", type=int, default=3)
     fr.add_argument("-o", "--outdir", required=True)
 
+    gf = sub.add_parser("gated-families",
+                        help="strict markers gate the genome; family-hit density picks contigs")
+    gf.add_argument("--genome", required=True)
+    gf.add_argument("--gate-hits", required=True, help="hits.tsv of a TIGRFAM marker scan")
+    gf.add_argument("--gate-markers", required=True,
+                    help="table of strict markers (recommendation qc)")
+    gf.add_argument("--family-contigs", required=True, help="contigs.tsv of the family scan")
+    gf.add_argument("--family-hits", required=True, help="hits.tsv of the family scan")
+    gf.add_argument("--gate-min-markers", type=int, default=3)
+    gf.add_argument("--min-density", type=float, default=0.05)
+    gf.add_argument("--min-family-genes", type=int, default=1)
+    gf.add_argument("-o", "--outdir", required=True)
+
     a = p.parse_args(argv)
 
     if a.cmd == "scan":
@@ -220,6 +233,10 @@ def main(argv: list[str] | None = None) -> int:
                        qc_dirs=qc, qc_min_markers=a.qc_min_markers)
         for k, v in stats.items():
             print(f"{k}\t{v}")
+    elif a.cmd == "gated-families":
+        from .gated import gated, strict_markers
+        gated(a.genome, a.gate_hits, strict_markers(a.gate_markers), a.family_contigs,
+              a.family_hits, a.outdir, a.gate_min_markers, a.min_density, a.min_family_genes)
     elif a.cmd == "evaluate":
         from .evaluate import evaluate, write_row
         write_row(evaluate(a.truth, a.contigs, a.testset, a.method), a.out)

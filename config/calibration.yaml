@@ -22,7 +22,8 @@ experiments:
     contaminants: config/validation_panel.tsv
     contaminant_group: bacteria          # the panel also lists the 8 eukaryotes
     features_from: marker_scan_extended  # writes features/calibration/{grid,quantiles}.tsv
-    methods: [marker_scan_extended, marker_scan_families, gene_structure, gene_structure_combined]
+    methods: [marker_scan_extended, marker_scan_families, gated_families, gated_families_g1,
+              gated_families_d10, gene_structure, gene_structure_combined]
 
 # Pfam: transposon masking in the scan and the false-positive diagnosis.
 pfam_url: https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam-A.hmm.gz
@@ -51,6 +52,24 @@ methods:
     min_contig_len: 1000
     min_markers: 3
     threads: 8
+  gated_families:              # strict markers gate the genome (>= 3), family density picks contigs
+    gate_from: marker_scan_extended
+    families_from: marker_scan_families
+    gate_markers: resources/markers/panel_qc_markers.tsv
+    gate_min_markers: 3
+    min_density: 0.05
+  gated_families_g1:           # gate opens on a single strict marker
+    gate_from: marker_scan_extended
+    families_from: marker_scan_families
+    gate_markers: resources/markers/panel_qc_markers.tsv
+    gate_min_markers: 1
+    min_density: 0.05
+  gated_families_d10:          # stricter density: at least 10% of a contig's genes
+    gate_from: marker_scan_extended
+    families_from: marker_scan_families
+    gate_markers: resources/markers/panel_qc_markers.tsv
+    gate_min_markers: 3
+    min_density: 0.10
   gene_structure:              # provisional thresholds; replaced after calibration
     features_from: marker_scan_extended
     mode: structure
