@@ -147,6 +147,26 @@ Variants: `gated_families` (gate 3, density 5%), `gated_families_g1` (gate 1),
 `gated_families_d10` (density 10%). They reuse the scans' hits; no new gene
 calling.
 
+### Real data: PhyloNorway with GENEX (`config/phylonorway.yaml`)
+
+GENEX (Oskolkov et al. 2025) aligned microbial pseudo-reads (GTDB 214) to the
+1,323 PhyloNorway contig-level assemblies and published the covered regions
+(doi:10.17044/scilifelab.28380476, `phylonorway_cont_regions.bed.gz`). It used
+the 20250127 snapshot (one bgzipped FASTA of ~311 million contigs named
+AP_<number><8-digit contig>.1; every <number> belongs to one assembly).
+
+Truth per contig >= 1 kb: >= 90% covered by GENEX = contaminant, 0% = plant,
+otherwise ambiguous (left out of the scores, counted as n_ambiguous). GENEX
+marks microbial-like sequence, so it is a reference, not ground truth.
+
+```bash
+G=/projects/caeg/scratch/qct100/contam-bench/genex
+contam-filter genex-index --bed $G/phylonorway_cont_regions.bed.gz \
+    --fai /datasets/caeg_dataset/references/phylo_norway/phylo_norway.fas.gz.fai -o $G/assemblies.tsv
+contam-filter genex-select $G/assemblies.tsv -o config/phylonorway_selection.tsv   # review, commit
+snakemake -s workflow/Snakefile --configfile config/phylonorway.yaml -c 32
+```
+
 ### Gene structure (`contam-filter gene-structure`)
 
 Bacterial genomes are ~85-90% protein-coding, have no introns, and most genes
