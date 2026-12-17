@@ -43,18 +43,28 @@ def read_table(path, hosts=False, group=None):
 
 SPIKE_DEFAULTS = config.get("spikein", {})
 
+def read_selection(path):
+    with open(path) as fh:
+        return [r["testset"] for r in csv.DictReader(fh, delimiter="\t")]
+
+
 EXPERIMENTS = {}
 for name, exp in config["experiments"].items():
+    real = "genex" in exp  # real assemblies with GENEX truth, no spike-in
     EXPERIMENTS[name] = {
-        "hosts": read_table(exp["hosts"], hosts=True),
-        "contaminants": read_table(exp["contaminants"], group=exp.get("contaminant_group")),
+        "real": exp["genex"] if real else None,
+        "real_testsets": read_selection(exp["genex"]["selection"]) if real else [],
+        "hosts": {} if real else read_table(exp["hosts"], hosts=True),
+        "contaminants": {} if real else read_table(exp["contaminants"], group=exp.get("contaminant_group")),
         "methods": exp["methods"],
         "features_from": exp.get("features_from"),
         "spikein": {**SPIKE_DEFAULTS, **exp.get("spikein", {})},
     }
 
-TESTSETS = {}  # testset name -> (experiment, host)
+TESTSETS = {}  # testset name -> (experiment, host); host None for real assemblies
 for name, exp in EXPERIMENTS.items():
+    for t in exp["real_testsets"]:
+        TESTSETS[t] = (name, None)
     for host in exp["hosts"]:
         for frac in exp["spikein"]["fractions"]:
             for seed in exp["spikein"]["seeds"]:
@@ -72,13 +82,15 @@ wildcard_constraints:
 
 def host_of(testset):
     exp, host = TESTSETS[testset]
-    return EXPERIMENTS[exp]["hosts"][host]
+    return EXPERIMENTS[exp]["hosts"][host] if host is not None else {}
 
 
 include: "rules/download.smk"
 if "pfam_url" in config:
     include: "rules/resources.smk"
 include: "rules/testsets.smk"
+if any(x["real"] for x in EXPERIMENTS.values()):
+    include: "rules/real.smk"
 include: "rules/evaluate.smk"
 if any(m.startswith("marker_scan") for m in config["methods"]):
     include: "rules/methods/marker_scan.smk"

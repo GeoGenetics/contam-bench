@@ -1,0 +1,46 @@
+# Real-data test: PhyloNorway contig-level assemblies (20250127 snapshot, the
+# version GENEX used) with GENEX coordinates as reference.
+#   1. contam-filter genex-index  (once; per-assembly sizes and GENEX labels)
+#   2. contam-filter genex-select (once; review and commit the selection)
+#   3. snakemake -s workflow/Snakefile --configfile config/phylonorway.yaml -c 32
+outdir: /projects/caeg/scratch/qct100/contam-bench/phylonorway
+genomes_dir: /projects/caeg/scratch/qct100/contam-bench/validation/genomes
+
+experiments:
+  phylonorway:
+    genex:
+      bed: /projects/caeg/scratch/qct100/contam-bench/genex/phylonorway_cont_regions.bed.gz
+      fasta: /datasets/caeg_dataset/references/phylo_norway/phylo_norway.fas.gz
+      selection: config/phylonorway_selection.tsv
+      min_len: 1000
+      contaminant_fraction: 0.9     # >= 90% covered by GENEX = contaminant; 0% = plant; else ambiguous
+    methods: [marker_scan, marker_scan_families, gated_families, gated_families_g1]
+
+methods:
+  marker_scan:                 # core markers; its hits also feed the gate (11 strict markers)
+    hmm_library: /projects/caeg/scratch/qct100/contam-bench/validation/resources/TIGRFAMs_15.0_HMM.LIB.gz
+    markers_table: resources/markers/bac120_organelle_screen.tsv
+    recommendation: [core]
+    min_contig_len: 1000
+    min_markers: 3
+    threads: 8
+  marker_scan_families:        # bacteria-only Pfam families, gathering cutoffs
+    hmm_library: /projects/caeg/scratch/qct100/contam-bench/calibration/resources/Pfam-A.hmm.gz
+    markers_table: /projects/caeg/scratch/qct100/contam-bench/families/report/bacteria_only.tsv
+    recommendation: [bacteria_only]
+    cutoff: gathering
+    min_contig_len: 1000
+    min_markers: 3
+    threads: 8
+  gated_families:              # gate >= 3 strict markers, family density >= 5%
+    gate_from: marker_scan
+    families_from: marker_scan_families
+    gate_markers: resources/markers/panel_qc_markers.tsv
+    gate_min_markers: 3
+    min_density: 0.05
+  gated_families_g1:           # gate >= 1 strict marker
+    gate_from: marker_scan
+    families_from: marker_scan_families
+    gate_markers: resources/markers/panel_qc_markers.tsv
+    gate_min_markers: 1
+    min_density: 0.05

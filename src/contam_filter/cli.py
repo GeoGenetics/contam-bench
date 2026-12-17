@@ -173,6 +173,30 @@ def main(argv: list[str] | None = None) -> int:
     gf.add_argument("--min-family-genes", type=int, default=1)
     gf.add_argument("-o", "--outdir", required=True)
 
+    gi = sub.add_parser("genex-index", help="per-assembly sizes and GENEX labels (PhyloNorway snapshot)")
+    gi.add_argument("--bed", required=True, help="GENEX phylonorway_cont_regions.bed.gz")
+    gi.add_argument("--fai", required=True, help="index of the 20250127 PhyloNorway FASTA")
+    gi.add_argument("--min-len", type=int, default=1000)
+    gi.add_argument("--contaminant-fraction", type=float, default=0.9)
+    gi.add_argument("-o", "--out", required=True)
+
+    gs = sub.add_parser("genex-select", help="choose PhyloNorway test assemblies")
+    gs.add_argument("index", help="table written by genex-index")
+    gs.add_argument("--top", type=int, default=3)
+    gs.add_argument("--per-bin", type=int, default=5)
+    gs.add_argument("--seed", type=int, default=1)
+    gs.add_argument("--experiment", default="phylonorway")
+    gs.add_argument("-o", "--out", required=True)
+
+    gp = sub.add_parser("genex-prepare", help="FASTA and truth table per selected assembly")
+    gp.add_argument("--bed", required=True)
+    gp.add_argument("--fai", required=True)
+    gp.add_argument("--fasta", required=True, help="the bgzipped PhyloNorway FASTA (indexed)")
+    gp.add_argument("--selection", required=True)
+    gp.add_argument("--min-len", type=int, default=1000)
+    gp.add_argument("--contaminant-fraction", type=float, default=0.9)
+    gp.add_argument("-o", "--outdir", required=True)
+
     a = p.parse_args(argv)
 
     if a.cmd == "scan":
@@ -237,6 +261,16 @@ def main(argv: list[str] | None = None) -> int:
         from .gated import gated, strict_markers
         gated(a.genome, a.gate_hits, strict_markers(a.gate_markers), a.family_contigs,
               a.family_hits, a.outdir, a.gate_min_markers, a.min_density, a.min_family_genes)
+    elif a.cmd == "genex-index":
+        from .genex import index
+        print(index(a.bed, a.fai, a.out, a.min_len, a.contaminant_fraction))
+    elif a.cmd == "genex-select":
+        from .genex import select
+        for r in select(a.index, a.out, a.top, a.per_bin, a.seed, a.experiment):
+            print(r["testset"], r["chosen_as"], r["contaminant_fraction_bp"], sep="\t")
+    elif a.cmd == "genex-prepare":
+        from .genex import prepare
+        prepare(a.bed, a.fai, a.fasta, a.selection, a.outdir, a.min_len, a.contaminant_fraction)
     elif a.cmd == "evaluate":
         from .evaluate import evaluate, write_row
         write_row(evaluate(a.truth, a.contigs, a.testset, a.method), a.out)
