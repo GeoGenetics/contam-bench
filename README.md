@@ -125,6 +125,28 @@ keep, eukaryote, organelle, near_cutoff, rare_in_bacteria), `bacteria_only.tsv`
 fraction of its proteins carrying a kept family; with fraction f, a contig with
 k genes carries at least one with probability about 1 - (1 - f)^k).
 
+### Gated families (`contam-filter gated-families`)
+
+Family scan result (December 2026): ~49% of bacterial contigs found (82% of
+those >= 10 kb) on the 52 benchmark bacteria not used to choose the families,
+but rare false hits on host DNA (0.006-0.1% of 5 kb host fragments) add up on
+long contigs: 22 of 24 human chromosomes carry one, and 3 or more distinct
+families hit every clean host but yeast. Half of the false hits come from three
+families hitting the same host many times (PRD 64x in antelope and moss,
+FtsQ_DivIB_C 23x in human, HflC_C 14x in moss), most likely repeated sequence.
+
+So the two parts are combined:
+1. **Gate:** a genome counts as contaminated only when at least
+   `gate_min_markers` of the 11 strict core markers pass (from a marker scan's
+   hits). In a clean genome nothing is flagged.
+2. **Inside contaminated genomes:** a contig is flagged when at least
+   `min_density` of its genes carry a bacteria-only family, so a long host
+   contig with a stray hit among thousands of genes is kept.
+
+Variants: `gated_families` (gate 3, density 5%), `gated_families_g1` (gate 1),
+`gated_families_d10` (density 10%). They reuse the scans' hits; no new gene
+calling.
+
 ### Gene structure (`contam-filter gene-structure`)
 
 Bacterial genomes are ~85-90% protein-coding, have no introns, and most genes

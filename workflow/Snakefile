@@ -82,6 +82,8 @@ include: "rules/testsets.smk"
 include: "rules/evaluate.smk"
 if any(m.startswith("marker_scan") for m in config["methods"]):
     include: "rules/methods/marker_scan.smk"
+if any(m.startswith("gated_families") for m in config["methods"]):
+    include: "rules/methods/gated.smk"
 if any(m.startswith("gene_structure") for m in config["methods"]):
     include: "rules/methods/gene_structure.smk"
 if "human_scan" in config["methods"]:

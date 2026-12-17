@@ -19,7 +19,8 @@ experiments:
   bacteria_in_eukaryotes:
     hosts: config/eukaryote_panel.tsv
     contaminants: config/benchmark_contaminants.tsv   # made with pick-genomes, see README
-    methods: [marker_scan, marker_scan_extended, marker_scan_families]
+    methods: [marker_scan, marker_scan_extended, marker_scan_families,
+              gated_families, gated_families_g1, gated_families_d10]
   human_in_bacteria:
     hosts: config/bacteria_hosts.tsv
     contaminants: config/human.tsv
@@ -50,6 +51,24 @@ methods:
     min_contig_len: 1000
     min_markers: 3
     threads: 8
+  gated_families:              # strict markers gate the genome (>= 3), family density picks contigs
+    gate_from: marker_scan
+    families_from: marker_scan_families
+    gate_markers: resources/markers/panel_qc_markers.tsv
+    gate_min_markers: 3
+    min_density: 0.05
+  gated_families_g1:           # gate opens on a single strict marker
+    gate_from: marker_scan
+    families_from: marker_scan_families
+    gate_markers: resources/markers/panel_qc_markers.tsv
+    gate_min_markers: 1
+    min_density: 0.05
+  gated_families_d10:          # stricter density: at least 10% of a contig's genes
+    gate_from: marker_scan
+    families_from: marker_scan_families
+    gate_markers: resources/markers/panel_qc_markers.tsv
+    gate_min_markers: 3
+    min_density: 0.10
   human_scan:
     reference: /path/to/chm13v2.0.fa.gz   # human T2T genome; the index is built once
     preset: asm10
