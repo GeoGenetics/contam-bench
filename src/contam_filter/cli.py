@@ -32,6 +32,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--transposon-hmms",
                    help="Pfam HMMs of transposable elements (gathering cutoffs); their genes are "
                         "left out of the *_no_te and operon features")
+    s.add_argument("--min-gene-uniqueness", type=float, default=0.5,
+                   help="genes whose DNA has a lower 16-mer uniqueness are tandem repeats "
+                        "and are not searched (0 = search all genes)")
     s.add_argument("--cpus", type=int, default=1)
     s.add_argument("-o", "--outdir", required=True)
 
@@ -208,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         te = load_hmms(a.transposon_hmms) if a.transposon_hmms else None
         contigs, hits = scan(a.fasta, hmms, a.assembly_report, a.min_contig_len, a.evalue,
                              cpus=a.cpus, report_evalue=a.report_evalue, te_hmms=te,
-                             cutoff=a.cutoff)
+                             cutoff=a.cutoff, min_gene_uniqueness=a.min_gene_uniqueness)
         write_outputs(a.outdir, a.genome or Path(a.fasta).name, contigs, hits, a.min_markers)
     elif a.cmd == "human-scan":
         from pathlib import Path

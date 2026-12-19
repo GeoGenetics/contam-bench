@@ -144,3 +144,23 @@ def test_transposon_masking_and_new_features(tmp_path):
     assert "coding_density_excess" in auc_rows[0] and "kmer_uniqueness" in auc_rows[0]
     med = {r["origin"]: r for r in _rows(tmp_path / "fr" / "medians.tsv")}
     assert float(med["contaminant"]["coding_density_excess"]) > float(med["host"]["coding_density_excess"])
+
+
+def test_tandem_repeat_genes_are_not_searched(tmp_path):
+    """A satellite read through by Prodigal is left out of the HMM search; real
+    bacterial genes all stay in it."""
+    from contam_filter.marker_scan import kmer_uniqueness
+    sat = "GCAACCTGTGCGGCTGATCGAGTCGCTGTGCGAGGAAACAAG" * 50   # 42 bp plant satellite
+    micro = "ATGGCAG" * 300                                   # 7 bp microsatellite
+    assert kmer_uniqueness(sat) < 0.05 and kmer_uniqueness(micro) < 0.01
+    fa = tmp_path / "mix.fa"
+    fa.write_text(BACT.read_text() + f">sat\n{sat}\n>micro\n{micro}\n")
+    full, hits_full = scan(fa, load_hmms(HMMS), min_gene_uniqueness=0)
+    filt, hits_filt = scan(fa, load_hmms(HMMS))
+    real = [n for n in filt if n not in ("sat", "micro") and filt[n].status == "scanned"]
+    assert all(filt[n].n_repeat_genes == 0 for n in real)
+    assert filt["sat"].n_repeat_genes + filt["micro"].n_repeat_genes >= 1
+    assert filt["sat"].n_genes == full["sat"].n_genes  # still counted as genes
+    assert not any(h["contig"] in ("sat", "micro") for h in hits_filt)
+    real_hits = lambda hs: sorted((h["gene"], h["marker"]) for h in hs if h["contig"] in real)
+    assert real_hits(hits_filt) == real_hits(hits_full)

@@ -37,6 +37,15 @@ HMMs of bacteria-specific marker genes
   only passing hits. This is for marker validation.
 - Gene calling runs in parallel over contigs with `--cpus` (contigs are handed
   to the threads one by one, so chromosome-level assemblies also use all threads).
+- Tandem repeats are not searched. Prodigal reads through satellites and
+  microsatellites (no stop codon in the repeat unit), and the repetitive peptide
+  can pass a family's gathering cutoff by chance. A gene whose own DNA has a
+  16-mer uniqueness (distinct / all 16-mers) below `--min-gene-uniqueness`
+  (default 0.5; real genes are close to 1) still counts in the gene-structure
+  features but gets no HMM search; `n_repeat_genes` in `contigs.tsv` counts them.
+  Found in *Suaeda* (PhyloNorway): 9 GC-rich contigs flagged by families were a
+  42 bp satellite, an `ATGGCAG` microsatellite and a 12 bp repeat (contig
+  uniqueness 0.003-0.09).
 
 Which markers to use is defined in
 `resources/markers/bac120_organelle_screen.tsv`, from the marker validation of
@@ -158,6 +167,13 @@ AP_<number><8-digit contig>.1; every <number> belongs to one assembly).
 Truth per contig >= 1 kb: >= 90% covered by GENEX = contaminant, 0% = plant,
 otherwise ambiguous (left out of the scores, counted as n_ambiguous). GENEX
 marks microbial-like sequence, so it is a reference, not ground truth.
+
+GENEX misses bacteria with no close genome in GTDB 214. In *Suaeda*
+(genome_126913) the gated method flags 472 contigs that GENEX calls clean (precision 0.66 against GENEX). By gene structure they look
+bacterial (coding density 0.94, gene score 75, vs 0.90 / 68 for GENEX-confirmed
+contaminant contigs and 0.78 / 49 for plant contigs); the longest (62 kb) carries
+type IV prepilins and secretion/conjugation ATPases and a 13.9 kb intron-less
+ORF. A small part were tandem repeats, now excluded (see the marker scan).
 
 ```bash
 G=/projects/caeg/scratch/qct100/contam-bench/genex

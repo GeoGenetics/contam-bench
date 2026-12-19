@@ -53,11 +53,14 @@ ALPHABET = pyhmmer.easel.Alphabet.amino()
 CONTIG_COLUMNS = ["contig", "length", "status", "gc", "n_genes", "coding_density",
                   "rbs_fraction", "mean_gene_score", "n_te_genes", "coding_density_no_te",
                   "strong_rbs_fraction", "same_strand_fraction", "tight_fraction",
-                  "longest_strand_run", "kmer_uniqueness", "n_markers", "markers", "flagged"]
+                  "longest_strand_run", "kmer_uniqueness", "n_markers", "markers", "flagged",
+                  "n_repeat_genes"]
 
 TIGHT_GAP = 20          # bp; neighbours on the same strand at most this far apart count as tight
 KMER = 16
 KMER_WINDOW = 100_000   # k-mer uniqueness is measured on the first 100 kb of a contig
+MIN_GENE_UNIQUENESS = 0.5  # genes whose own DNA has fewer distinct 16-mers are tandem
+                           # repeats (satellites, microsatellites): not searched with HMMs
 _CODE = np.full(256, 4, dtype=np.uint8)
 for _i, _b in enumerate(b"ACGT"):
     _CODE[_b] = _i
@@ -103,6 +106,7 @@ class ContigResult:
     gc_bp: int = 0
     acgt_bp: int = 0
     kmer_uniqueness: float = 0.0
+    n_repeat_genes: int = 0  # genes left out of the HMM search as tandem repeats
     genes: list = field(default_factory=list)  # (gene id, begin, end, strand, strong SD, length)
     n_te_genes: int = 0
     coding_density_no_te: float = 0.0
@@ -184,13 +188,18 @@ def scan(
     report_evalue: float | None = None,
     te_hmms: list | None = None,
     cutoff: str = "trusted",
+    min_gene_uniqueness: float = MIN_GENE_UNIQUENESS,
 ) -> tuple[dict[str, ContigResult], list[dict]]:
     """Scan one assembly. Returns per-contig results and a list of marker hits
     (best marker per predicted gene). te_hmms: transposon HMMs (with gathering
     cutoffs) whose genes are left out of the *_no_te and operon features.
     cutoff: which curated bit-score cutoff of the marker HMMs decides a hit:
     "trusted" (TIGRFAM markers, TC) or "gathering" (Pfam families, GA). The
-    column `tc` of hits.tsv holds the cutoff used."""
+    column `tc` of hits.tsv holds the cutoff used.
+    min_gene_uniqueness: a gene whose DNA has a lower k-mer uniqueness (distinct /
+    all 16-mers) is a tandem repeat read through by Prodigal; it still counts in
+    the gene-structure features but is not searched, since repetitive peptides can
+    pass HMM cutoffs by chance. 0 searches every gene."""
     if cutoff not in ("trusted", "gathering"):
         raise ValueError(f"unknown cutoff {cutoff}")
     skip = organelle_ids(assembly_report)
@@ -257,8 +266,10 @@ def scan(
     def call_genes(seq: str):
         seq = seq.upper()
         gc = seq.count("G") + seq.count("C")
-        return (finder.find_genes(seq.encode()), gc, gc + seq.count("A") + seq.count("T"),
-                kmer_uniqueness(seq))
+        genes = finder.find_genes(seq.encode())
+        uniq = ([kmer_uniqueness(seq[g.begin - 1:g.end]) for g in genes]
+                if min_gene_uniqueness > 0 else None)
+        return (genes, gc, gc + seq.count("A") + seq.count("T"), kmer_uniqueness(seq), uniq)
 
     def collect(name: str, called) -> None:
         genes, res = called[0], contigs[name]
@@ -272,6 +283,9 @@ def scan(
                 res.n_rbs += 1
             gid = f"{name}|g{i}"
             res.genes.append((gid, gene.begin, gene.end, gene.strand, strong_motif(gene.rbs_motif), glen))
+            if called[4] is not None and called[4][i - 1] < min_gene_uniqueness:
+                res.n_repeat_genes += 1
+                continue
             genes_meta[gid] = (name, gene.begin, gene.end, gene.strand)
             prot = gene.translate().rstrip("*")
             batch.append(pyhmmer.easel.TextSequence(name=gid.encode(), sequence=prot).digitize(ALPHABET))
@@ -335,7 +349,7 @@ def write_outputs(prefix: str | Path, genome: str, contigs, hits, min_markers: i
                         f"{c.strong_rbs_fraction:.3f}", f"{c.same_strand_fraction:.3f}",
                         f"{c.tight_fraction:.3f}", c.longest_strand_run,
                         f"{c.kmer_uniqueness:.4f}", len(c.markers),
-                        ",".join(sorted(c.markers)), int(c.flagged)])
+                        ",".join(sorted(c.markers)), int(c.flagged), c.n_repeat_genes])
     with open(prefix / "hits.tsv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=HIT_COLUMNS, delimiter="\t", lineterminator="\n")
         w.writeheader()
