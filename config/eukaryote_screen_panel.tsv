@@ -82,3 +82,80 @@ eukaryote	heterolobosea	GCF_008403515.1	Naegleria fowleri
 eukaryote	metamonad	GCF_000002435.2	Giardia duodenalis
 eukaryote	metamonad	GCF_001839685.1	Tritrichomonas foetus
 eukaryote	rhizaria	GCA_000512085.1	Reticulomyxa filosa
+eukaryote	mammal	GCF_006229205.1	Suricata suricatta
+eukaryote	mammal	GCF_004664715.2	Peromyscus leucopus
+eukaryote	mammal	GCF_024711535.1	Dipodomys merriami
+eukaryote	mammal	GCF_008728515.1	Papio anubis
+eukaryote	bird	GCF_964034855.1	Anser brachyrhynchus
+eukaryote	bird	GCF_022539395.1	Myiozetetes cayanensis
+eukaryote	bird	GCF_965140245.1	Athene noctua
+eukaryote	reptile	GCF_951804945.1	Podarcis cretensis
+eukaryote	reptile	GCF_965152275.1	Natator depressus
+eukaryote	amphibian	GCF_905171765.1	Bufo bufo
+eukaryote	amphibian	GCF_048569485.1	Anomaloglossus baeobatrachus
+eukaryote	ray-finned_fish	GCF_031168955.1	Gadus macrocephalus
+eukaryote	ray-finned_fish	GCF_046629955.1	Centroberyx affinis
+eukaryote	ray-finned_fish	GCF_001952655.1	Monopterus albus
+eukaryote	cartilaginous_fish	GCF_044704955.1	Pristiophorus japonicus
+eukaryote	tunicate	GCF_018327825.1	Ciona intestinalis
+eukaryote	echinoderm	GCF_011630105.1	Anneissia japonica
+eukaryote	insect	GCF_025231255.1	Drosophila biarmipes
+eukaryote	insect	GCF_001313835.1	Polistes canadensis
+eukaryote	insect	GCF_910591565.1	Cydia splendana
+eukaryote	insect	GCF_025532065.1	Leptinotarsa decemlineata
+eukaryote	insect	GCF_049639745.1	Rhodnius prolixus
+eukaryote	arachnid	GCF_024713945.1	Dermatophagoides farinae
+eukaryote	crustacean	GCF_021134715.1	Daphnia pulex
+eukaryote	nematode	GCF_000183805.2	Loa loa
+eukaryote	nematode	GCF_000002985.6	Caenorhabditis elegans
+eukaryote	mollusc	GCF_051403575.1	Deroceras laeve
+eukaryote	mollusc	GCF_016097555.1	Gigantopelta aegis
+eukaryote	flatworm	GCF_000699445.3	Schistosoma haematobium
+eukaryote	cnidarian	GCF_058129835.1	Hydra viridissima
+eukaryote	sponge	GCF_947507565.1	Oscarella lobularis
+eukaryote	choanoflagellate	GCF_000002865.3	Monosiga brevicollis MX1
+eukaryote	fungus_yeast	GCF_000235365.1	Eremothecium cymbalariae DBVPG#7215
+eukaryote	fungus_yeast	GCF_038497785.1	Limtongia smithiae
+eukaryote	fungus_ascomycete	GCF_000836435.1	Fonsecaea multimorphosa CBS 102226
+eukaryote	fungus_ascomycete	GCF_028827395.1	Penicillium hordei
+eukaryote	fungus_ascomycete	GCF_024521655.1	Durotheca rogersii
+eukaryote	fungus_basidiomycete	GCF_016647635.1	Suillus subaureus
+eukaryote	fungus_basidiomycete	GCF_000507465.2	Kwoniella mangroviensis CBS 8507
+eukaryote	fungus_early	GCF_025528875.1	Mycotypha africana
+eukaryote	fungus_early	GCF_006535985.1	Synchytrium microbalum
+eukaryote	microsporidia	GCF_024244105.1	Nematocida minor
+eukaryote	microsporidia	GCF_000760515.2	Mitosporidium daphniae
+eukaryote	eudicot	GCF_029017545.1	Prosopis cineraria
+eukaryote	eudicot	GCF_054855325.1	Carica papaya
+eukaryote	eudicot	GCF_052625555.1	Lactuca saligna
+eukaryote	eudicot	GCF_001879085.1	Nicotiana attenuata
+eukaryote	eudicot	GCF_001683475.1	Chenopodium quinoa
+eukaryote	eudicot	GCF_019578655.1	Ricinus communis
+eukaryote	eudicot	GCF_031755915.1	Ziziphus jujuba
+eukaryote	monocot	GCF_002211085.1	Panicum hallii
+eukaryote	monocot	GCF_019359855.2	Lolium perenne
+eukaryote	monocot	GCF_001263595.1	Phalaenopsis equestris
+eukaryote	gymnosperm	GCF_028749045.1	Cupressus sempervirens
+eukaryote	fern	GCF_047967505.1	Dipteris shenzhenensis
+eukaryote	moss	GCA_963970355.1	Sphagnum troendelagicum
+eukaryote	liverwort	GCA_001641455.1	Marchantia polymorpha subsp. ruderalis
+eukaryote	green_alga	GCF_000258705.1	Coccomyxa subellipsoidea C-169
+eukaryote	green_alga	GCF_000147415.1	Chlorella variabilis
+eukaryote	green_alga	GCF_000143455.1	Volvox carteri f. nagariensis
+eukaryote	red_alga	GCF_000350225.1	Chondrus crispus
+eukaryote	brown_alga	GCA_964200405.2	Ectocarpus sp. 3 AP-2014
+eukaryote	oomycete	GCF_004359215.1	Bremia lactucae
+eukaryote	oomycete	GCF_018691715.1	Phytophthora cinnamomi
+eukaryote	apicomplexa	GCF_900090045.1	Plasmodium malariae
+eukaryote	apicomplexa	GCF_009768925.1	Cryptosporidium bovis
+eukaryote	apicomplexa	GCF_000740895.1	Theileria orientalis strain Shintoku
+eukaryote	ciliate	GCF_000189635.1	Tetrahymena thermophila SB210
+eukaryote	dinoflagellate	GCA_905237085.1	Polarella glacialis
+eukaryote	kinetoplastid	GCF_000209065.1	Trypanosoma cruzi
+eukaryote	kinetoplastid	GCF_000227135.1	Leishmania donovani
+eukaryote	amoebozoa	GCF_000313135.1	Acanthamoeba castellanii str. Neff
+eukaryote	amoebozoa	GCF_000209125.1	Entamoeba dispar SAW760
+eukaryote	heterolobosea	GCF_000004985.1	Naegleria gruberi
+eukaryote	metamonad	GCF_000497125.1	Spironucleus salmonicida
+eukaryote	metamonad	GCF_020186115.1	Histomonas meleagridis
+eukaryote	rhizaria	GCA_039583845.1	Marteilia pararefringens
