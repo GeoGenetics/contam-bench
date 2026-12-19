@@ -69,6 +69,17 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--out-fasta", required=True)
     k.add_argument("--out-truth", required=True)
 
+    gb = sub.add_parser("gate-bench", help="speed and agreement of the ORF gate vs the Prodigal scan")
+    gb.add_argument("manifest", help="TSV: genome, fasta, assembly_report (may be empty)")
+    gb.add_argument("--hmms", required=True, help="HMM file or library with the gate markers")
+    gb.add_argument("--markers-table", help="curated table; restricts HMMs to --recommendation")
+    gb.add_argument("--recommendation", nargs="+", default=["qc"])
+    gb.add_argument("--methods", nargs="+", choices=["orf", "prodigal"], default=["orf", "prodigal"])
+    gb.add_argument("--min-codons", type=int, default=100)
+    gb.add_argument("--min-contig-len", type=int, default=1000)
+    gb.add_argument("--cpus", type=int, default=1)
+    gb.add_argument("-o", "--outdir", required=True)
+
     e = sub.add_parser("evaluate", help="score per-contig flags against a truth table")
     e.add_argument("--truth", required=True)
     e.add_argument("--contigs", required=True)
@@ -213,6 +224,13 @@ def main(argv: list[str] | None = None) -> int:
                              cpus=a.cpus, report_evalue=a.report_evalue, te_hmms=te,
                              cutoff=a.cutoff, min_gene_uniqueness=a.min_gene_uniqueness)
         write_outputs(a.outdir, a.genome or Path(a.fasta).name, contigs, hits, a.min_markers)
+    elif a.cmd == "gate-bench":
+        from .hmms import marker_accessions
+        from .marker_scan import load_hmms
+        from .orf_gate import bench
+        acc = marker_accessions(a.markers_table, set(a.recommendation)) if a.markers_table else None
+        bench(a.manifest, load_hmms(a.hmms, acc), a.outdir, a.cpus, tuple(a.methods),
+              a.min_contig_len, a.min_codons)
     elif a.cmd == "human-scan":
         from pathlib import Path
         from .human_scan import scan as hscan, write_outputs as hwrite

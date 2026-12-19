@@ -156,6 +156,31 @@ Variants: `gated_families` (gate 3, density 5%), `gated_families_g1` (gate 1),
 `gated_families_d10` (density 10%). They reuse the scans' hits; no new gene
 calling.
 
+### Fast gate on long ORFs (`contam-filter gate-bench`)
+
+The gate only asks whether an assembly carries a strict core marker, and
+bacterial genes have no introns, so it does not need Prodigal: every
+stop-to-stop ORF of at least 100 codons in the six frames is translated and
+searched with the marker HMMs (trusted cutoffs; organelle contigs, contigs
+< 1 kb and tandem-repeat ORFs skipped as in the scan). Prodigal would then run
+only on assemblies where the gate opens, for the family step.
+
+For the catalogue (13.7 Tbp of eukaryote genomes + 115 Gbp PhyloNorway) the
+Prodigal scan at ~20 Gb/h per 32-core node takes ~4 weeks on one node. On
+random 60% AT sequence the ORF pass runs ~40x faster than Prodigal per core and
+leaves ~1% of the six-frame sequence to search. `gate-bench` measures this on
+real assemblies and checks that both give the same markers:
+
+```bash
+# manifest: genome <tab> fasta <tab> assembly_report (may be empty)
+contam-filter gate-bench manifest.tsv --hmms TIGRFAMs.hmm \
+    --markers-table resources/markers/panel_qc_markers.tsv --recommendation qc \
+    --cpus 32 -o gate_bench
+```
+
+`bench.tsv`: seconds and Gb/h per assembly and method; `compare.tsv`: whether the
+gate verdicts agree, markers and marker-carrying contigs found by one way only.
+
 ### Real data: PhyloNorway with GENEX (`config/phylonorway.yaml`)
 
 GENEX (Oskolkov et al. 2025) aligned microbial pseudo-reads (GTDB 214) to the

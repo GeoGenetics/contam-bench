@@ -1,0 +1,231 @@
+"""Fast genome gate: strict bacterial markers searched in long open reading frames.
+
+The gate of the gated method only asks whether an assembly carries any of the
+strict core markers. Bacterial genes have no introns, so they do not need gene
+predictions: every stop-to-stop stretch of at least `min_codons` codons in all
+six frames (a long ORF) is translated and searched with the marker HMMs at their
+trusted cutoffs. This skips Prodigal's model fitting, which is most of the time
+of a marker scan, and in eukaryotic DNA stop codons are frequent, so only a
+small share of the sequence ends up in long ORFs.
+
+`bench()` runs this gate and the Prodigal-based scan on the same assemblies and
+reports speed and the markers each finds, to decide whether the ORF gate can
+replace the scan as the catalogue's first gate.
+"""
+
+from __future__ import annotations
+
+import csv
+import time
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import pyhmmer
+
+from .fasta import read_fasta
+from .marker_scan import (_CODE, ALPHABET, MIN_GENE_UNIQUENESS, _marker_id,
+                          _strip_version, kmer_uniqueness, scan)
+from .organelles import organelle_ids
+
+# Standard genetic code, codon index 16*b1 + 4*b2 + b3 with A=0, C=1, G=2, T=3.
+CODE = "KNKNTTTTRSRSIIMIQHQHPPPPRRRRLLLLEDEDAAAAGGGGVVVV*Y*YSSSS*CWCLFLF"
+_AA = np.frombuffer(CODE.encode(), dtype=np.uint8)
+_STOP = ord("*")
+MIN_CODONS = 100
+
+
+def long_orfs(seq: str, min_codons: int = MIN_CODONS):
+    """Yield (strand, start, end, protein) for every stop-to-stop ORF of at least
+    `min_codons` codons in the six frames. start/end are 1-based on the forward
+    strand; a codon with N ends an ORF; ORFs running into a contig end count."""
+    fwd = _CODE[np.frombuffer(seq.upper().encode(), dtype=np.uint8)]
+    rev = np.where(fwd < 4, 3 - fwd, 4).astype(np.uint8)[::-1]
+    L = len(fwd)
+    for strand, a in ((1, fwd), (-1, rev)):
+        for f in range(3):
+            n = (L - f) // 3
+            if n < min_codons:
+                continue
+            c = a[f:f + 3 * n].reshape(n, 3)
+            bad = (c > 3).any(axis=1)
+            idx = (c[:, 0].astype(np.uint16) * 16 + c[:, 1] * 4 + c[:, 2]) & 63
+            aa = _AA[idx]
+            aa[bad] = _STOP
+            brk = np.flatnonzero(aa == _STOP)
+            starts = np.concatenate(([0], brk + 1))
+            ends = np.concatenate((brk, [n]))
+            for s, e in zip(starts[ends - starts >= min_codons], ends[ends - starts >= min_codons]):
+                b0, b1 = f + 3 * s, f + 3 * e          # 0-based half-open on this strand
+                if strand == 1:
+                    start, end = b0 + 1, b1
+                else:
+                    start, end = L - b1 + 1, L - b0
+                yield strand, int(start), int(end), aa[s:e].tobytes().decode()
+
+
+def orf_gate(
+    fasta: str | Path,
+    hmms: list,
+    assembly_report: str | Path | None = None,
+    min_contig_len: int = 1000,
+    min_codons: int = MIN_CODONS,
+    cpus: int = 1,
+    batch_residues: int = 20_000_000,
+    min_orf_uniqueness: float = MIN_GENE_UNIQUENESS,
+) -> tuple[dict[str, set], list[dict], dict]:
+    """Search long ORFs of one assembly with marker HMMs (trusted cutoffs).
+    Returns markers per contig, the hits (best marker per ORF) and counts.
+    Organelle contigs and contigs shorter than min_contig_len are skipped, as in
+    the scan; ORFs that are tandem repeats (16-mer uniqueness below
+    min_orf_uniqueness) are not searched."""
+    if not all(h.cutoffs.trusted_available() for h in hmms):
+        raise ValueError("the ORF gate needs HMMs with trusted cutoffs")
+    skip = organelle_ids(assembly_report)
+    skip_base = {_strip_version(s) for s in skip}
+    markers: dict[str, set] = {}
+    hits: list[dict] = []
+    stats = {"bp": 0, "n_contigs": 0, "n_orfs": 0, "orf_residues": 0, "n_repeat_orfs": 0}
+    batch: list = []
+    meta: dict[str, tuple] = {}
+    residues = 0
+
+    def flush() -> None:
+        nonlocal residues
+        if not batch:
+            return
+        best: dict[str, dict] = {}
+        for top in pyhmmer.hmmer.hmmsearch(hmms, batch, cpus=cpus, bit_cutoffs="trusted"):
+            marker = _marker_id(top.query)
+            for hit in top:
+                if not hit.included:
+                    continue
+                oid = hit.name if isinstance(hit.name, str) else hit.name.decode()
+                if oid not in best or hit.score > best[oid]["bitscore"]:
+                    contig, strand, start, end = meta[oid]
+                    best[oid] = {"contig": contig, "orf": oid, "start": start, "end": end,
+                                 "strand": strand, "marker": marker,
+                                 "bitscore": round(hit.score, 1)}
+        for h in best.values():
+            markers[h["contig"]].add(h["marker"])
+            hits.append(h)
+        batch.clear()
+        meta.clear()
+        residues = 0
+
+    def orfs_of(seq: str):
+        out = []
+        for strand, start, end, prot in long_orfs(seq, min_codons):
+            if min_orf_uniqueness > 0 and kmer_uniqueness(seq[start - 1:end]) < min_orf_uniqueness:
+                out.append(None)
+                continue
+            out.append((strand, start, end, prot))
+        return out
+
+    def collect(name: str, orfs) -> None:
+        nonlocal residues
+        markers[name] = set()
+        for i, o in enumerate(orfs, 1):
+            if o is None:
+                stats["n_repeat_orfs"] += 1
+                continue
+            strand, start, end, prot = o
+            oid = f"{name}|o{i}"
+            meta[oid] = (name, strand, start, end)
+            batch.append(pyhmmer.easel.TextSequence(name=oid.encode(), sequence=prot).digitize(ALPHABET))
+            stats["n_orfs"] += 1
+            stats["orf_residues"] += len(prot)
+            residues += len(prot)
+        if residues >= batch_residues:
+            flush()
+
+    workers = max(1, cpus)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        pending: deque = deque()
+        for name, seq in read_fasta(fasta):
+            if name in skip or _strip_version(name) in skip_base or len(seq) < min_contig_len:
+                continue
+            stats["bp"] += len(seq)
+            stats["n_contigs"] += 1
+            pending.append((name, pool.submit(orfs_of, seq)))
+            while len(pending) >= 2 * workers:
+                n, fut = pending.popleft()
+                collect(n, fut.result())
+        while pending:
+            n, fut = pending.popleft()
+            collect(n, fut.result())
+    flush()
+    return markers, hits, stats
+
+
+BENCH_COLUMNS = ["genome", "method", "bp", "seconds", "gb_per_hour", "n_units",
+                 "n_markers", "markers", "n_marker_contigs", "gate_open"]
+COMPARE_COLUMNS = ["genome", "same_verdict", "prodigal_markers", "orf_markers",
+                   "only_prodigal", "only_orf", "contigs_only_prodigal", "contigs_only_orf"]
+
+
+def read_manifest(path: str | Path) -> list[dict]:
+    """Tab-separated: genome, fasta, assembly_report (may be empty)."""
+    with open(path) as fh:
+        return [r for r in csv.DictReader(fh, delimiter="\t") if r.get("genome")]
+
+
+def bench(manifest: str | Path, hmms: list, outdir: str | Path, cpus: int = 1,
+          methods: tuple = ("orf", "prodigal"), min_contig_len: int = 1000,
+          min_codons: int = MIN_CODONS, gate_min_markers: int = 1) -> None:
+    """Run the gate both ways on every assembly of the manifest. Writes
+    bench.tsv (one row per assembly and method, written as it goes) and
+    compare.tsv (markers and marker-carrying contigs found by one way only)."""
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    rows = read_manifest(manifest)
+    with open(outdir / "bench.tsv", "w", newline="") as bfh, \
+            open(outdir / "compare.tsv", "w", newline="") as cfh:
+        bw = csv.DictWriter(bfh, fieldnames=BENCH_COLUMNS, delimiter="\t", lineterminator="\n")
+        cw = csv.DictWriter(cfh, fieldnames=COMPARE_COLUMNS, delimiter="\t", lineterminator="\n")
+        bw.writeheader()
+        cw.writeheader()
+        for r in rows:
+            report = r.get("assembly_report") or None
+            found: dict[str, dict[str, set]] = {}
+            for method in methods:
+                t0 = time.perf_counter()
+                if method == "orf":
+                    per_contig, _, st = orf_gate(r["fasta"], hmms, report, min_contig_len,
+                                                 min_codons, cpus)
+                    bp, units = st["bp"], st["n_orfs"]
+                elif method == "prodigal":
+                    contigs, _ = scan(r["fasta"], hmms, report, min_contig_len, cpus=cpus)
+                    scanned = [c for c in contigs.values() if c.status == "scanned"]
+                    per_contig = {c.contig: set(c.markers) for c in scanned}
+                    bp, units = sum(c.length for c in scanned), sum(c.n_genes for c in scanned)
+                else:
+                    raise ValueError(f"unknown method {method}")
+                sec = time.perf_counter() - t0
+                found[method] = per_contig
+                distinct = set().union(*per_contig.values()) if per_contig else set()
+                bw.writerow({
+                    "genome": r["genome"], "method": method, "bp": bp,
+                    "seconds": round(sec, 1),
+                    "gb_per_hour": round(bp / 1e9 / (sec / 3600), 2) if sec > 0 else "NA",
+                    "n_units": units, "n_markers": len(distinct),
+                    "markers": ",".join(sorted(distinct)),
+                    "n_marker_contigs": sum(bool(m) for m in per_contig.values()),
+                    "gate_open": int(len(distinct) >= gate_min_markers),
+                })
+                bfh.flush()
+            if {"orf", "prodigal"} <= set(found):
+                p, o = found["prodigal"], found["orf"]
+                pm = set().union(*p.values()) if p else set()
+                om = set().union(*o.values()) if o else set()
+                pc = {c for c, m in p.items() if m}
+                oc = {c for c, m in o.items() if m}
+                cw.writerow({
+                    "genome": r["genome"],
+                    "same_verdict": int((len(pm) >= gate_min_markers) == (len(om) >= gate_min_markers)),
+                    "prodigal_markers": len(pm), "orf_markers": len(om),
+                    "only_prodigal": ",".join(sorted(pm - om)), "only_orf": ",".join(sorted(om - pm)),
+                    "contigs_only_prodigal": len(pc - oc), "contigs_only_orf": len(oc - pc),
+                })
+                cfh.flush()
