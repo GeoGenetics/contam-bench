@@ -180,7 +180,11 @@ and 8 Gb/h vs Prodigal scan 15, 6 and 6 Gb/h; with the HMM search fixed, Prodiga
 the costly step (10,262 vs 692 core-seconds on human). Short contigs are now scanned
 in packs of ~4 Mb (one N between contigs, which ends every ORF, so the ORFs are
 unchanged): 12x faster on a skim-like test of 20,000 contigs. FASTA files are read
-in 64 MiB blocks (`read_fasta_bytes`), with line breaks removed per record. `gate-bench` measures this on
+in 64 MiB blocks (`read_fasta_bytes`), with line breaks removed per record.
+Reading the human genome on Dandy took 70 s although `cat` reads it in 7 s: 63 s
+went to the kernel handing out fresh memory for every large object. Every
+`contam-filter` command now first tells glibc's malloc to reuse its memory
+(`memory.tune_malloc`, through mallopt): 22 s, 9 s of it in the kernel. `gate-bench` measures this on
 real assemblies and checks that both give the same markers:
 
 ```bash

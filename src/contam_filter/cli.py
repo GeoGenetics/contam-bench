@@ -212,6 +212,8 @@ def main(argv: list[str] | None = None) -> int:
     gp.add_argument("-o", "--outdir", required=True)
 
     a = p.parse_args(argv)
+    from .memory import tune_malloc
+    tune_malloc()
 
     if a.cmd == "scan":
         from pathlib import Path

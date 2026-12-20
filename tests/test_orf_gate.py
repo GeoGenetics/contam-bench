@@ -125,3 +125,9 @@ def test_packing_short_contigs_gives_the_same_orfs_and_hits(tmp_path):
     # the ORFs themselves, contig by contig
     for n, s in recs[:20]:
         assert sorted(long_orfs(s)) == sorted(long_orfs(s.encode()))
+
+
+def test_tune_malloc_is_safe_to_call():
+    from contam_filter.memory import tune_malloc
+    assert tune_malloc() in (True, False)
+    assert tune_malloc() in (True, False)   # twice is fine
