@@ -175,7 +175,12 @@ then: the HMM search is split over sequence chunks when there are fewer HMMs tha
 threads (pyhmmer parallelises over HMMs: 11 markers kept at most 11 cores busy),
 the repeat check runs on hits only, and bench.tsv reports the time spent reading
 (t_read), calling genes or finding ORFs (t_genes, summed over threads) and
-searching (t_hmm). `gate-bench` measures this on
+searching (t_hmm). Second run (human, Chlamydomonas, Claytonia): ORF gate 60, 41
+and 8 Gb/h vs Prodigal scan 15, 6 and 6 Gb/h; with the HMM search fixed, Prodigal is
+the costly step (10,262 vs 692 core-seconds on human). Short contigs are now scanned
+in packs of ~4 Mb (one N between contigs, which ends every ORF, so the ORFs are
+unchanged): 12x faster on a skim-like test of 20,000 contigs. FASTA files are read
+in 64 MiB blocks (`read_fasta_bytes`), with line breaks removed per record. `gate-bench` measures this on
 real assemblies and checks that both give the same markers:
 
 ```bash

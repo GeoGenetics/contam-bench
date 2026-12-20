@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import time
+from bisect import bisect_right
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -24,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pyhmmer
 
-from .fasta import read_fasta
+from .fasta import read_fasta_bytes
 from .marker_scan import (_CODE, ALPHABET, MIN_GENE_UNIQUENESS, _marker_id,
                           _strip_version, scan, search_chunks)
 from .organelles import organelle_ids
@@ -34,6 +35,7 @@ CODE = "KNKNTTTTRSRSIIMIQHQHPPPPRRRRLLLLEDEDAAAAGGGGVVVV*Y*YSSSS*CWCLFLF"
 _AA = np.frombuffer(CODE.encode(), dtype=np.uint8)
 _STOP = ord("*")
 MIN_CODONS = 100
+PACK_BP = 4_000_000     # short contigs are scanned together, up to this many bases
 PROTEIN_K = 5           # k-mer size of the protein repeat check
 
 
@@ -46,11 +48,12 @@ def protein_uniqueness(prot: str, k: int = PROTEIN_K) -> float:
 
 
 
-def long_orfs(seq: str, min_codons: int = MIN_CODONS):
+def long_orfs(seq: str | bytes, min_codons: int = MIN_CODONS):
     """Yield (strand, start, end, protein) for every stop-to-stop ORF of at least
     `min_codons` codons in the six frames. start/end are 1-based on the forward
     strand; a codon with N ends an ORF; ORFs running into a contig end count."""
-    fwd = _CODE[np.frombuffer(seq.upper().encode(), dtype=np.uint8)]
+    raw = seq.encode() if isinstance(seq, str) else seq
+    fwd = _CODE[np.frombuffer(raw.upper(), dtype=np.uint8)]
     rev = np.where(fwd < 4, 3 - fwd, 4).astype(np.uint8)[::-1]
     L = len(fwd)
     for strand, a in ((1, fwd), (-1, rev)):
@@ -84,12 +87,17 @@ def orf_gate(
     cpus: int = 1,
     batch_residues: int = 20_000_000,
     min_orf_uniqueness: float = MIN_GENE_UNIQUENESS,
+    pack_bp: int = PACK_BP,
 ) -> tuple[dict[str, set], list[dict], dict]:
     """Search long ORFs of one assembly with marker HMMs (trusted cutoffs).
     Returns markers per contig, the hits (best marker per ORF) and counts with
     the time spent reading, finding ORFs and searching (t_read, t_orfs, t_hmm).
     Organelle contigs and contigs shorter than min_contig_len are skipped, as in
-    the scan. A hit on a tandem-repeat ORF (protein 5-mer uniqueness below
+    the scan. Contigs shorter than pack_bp are joined into packs of about pack_bp
+    bases, one N between neighbours, and scanned together: an N ends every ORF in
+    all frames, so the ORFs are the same as per contig, without the per-contig
+    setup cost that dominates assemblies of many short contigs (genome skims).
+    A hit on a tandem-repeat ORF (protein 5-mer uniqueness below
     min_orf_uniqueness) is dropped; only hits are checked, not every ORF."""
     if not all(h.cutoffs.trusted_available() for h in hmms):
         raise ValueError("the ORF gate needs HMMs with trusted cutoffs")
@@ -131,19 +139,26 @@ def orf_gate(
         residues = 0
         stats["t_hmm"] += time.perf_counter() - t0
 
-    def orfs_of(seq: str):
+    def orfs_of(pack: bytes):
         t0 = time.perf_counter()
-        out = list(long_orfs(seq, min_codons))
+        out = list(long_orfs(pack, min_codons))
         return out, time.perf_counter() - t0
 
-    def collect(name: str, result) -> None:
+    def collect(members, result) -> None:
+        """members: (name, offset) of each contig in the pack, in order."""
         nonlocal residues
         orfs, t = result
         stats["t_orfs"] += t
-        markers[name] = set()
-        for i, (strand, start, end, prot) in enumerate(orfs, 1):
-            oid = f"{name}|o{i}"
-            meta[oid] = (name, strand, start, end, prot)
+        offsets = [o for _, o in members]
+        counter = [0] * len(members)
+        for name, _ in members:
+            markers[name] = set()
+        for strand, start, end, prot in orfs:
+            k = bisect_right(offsets, start - 1) - 1
+            name, off = members[k]
+            counter[k] += 1
+            oid = f"{name}|o{counter[k]}"
+            meta[oid] = (name, strand, start - off, end - off, prot)
             batch.append(pyhmmer.easel.TextSequence(name=oid.encode(), sequence=prot).digitize(ALPHABET))
             stats["n_orfs"] += 1
             stats["orf_residues"] += len(prot)
@@ -154,7 +169,17 @@ def orf_gate(
     workers = max(1, cpus)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         pending: deque = deque()
-        records = read_fasta(fasta)
+        parts: list[bytes] = []
+        members: list[tuple[str, int]] = []
+        size = 0
+
+        def submit(mem, data) -> None:
+            pending.append((mem, pool.submit(orfs_of, data)))
+            while len(pending) >= 2 * workers:
+                m, fut = pending.popleft()
+                collect(m, fut.result())
+
+        records = read_fasta_bytes(fasta)
         while True:
             t0 = time.perf_counter()
             rec = next(records, None)
@@ -166,13 +191,20 @@ def orf_gate(
                 continue
             stats["bp"] += len(seq)
             stats["n_contigs"] += 1
-            pending.append((name, pool.submit(orfs_of, seq)))
-            while len(pending) >= 2 * workers:
-                n, fut = pending.popleft()
-                collect(n, fut.result())
+            if len(seq) >= pack_bp:
+                submit([(name, 0)], seq)
+                continue
+            members.append((name, size))
+            parts.append(seq)
+            size += len(seq) + 1
+            if size >= pack_bp:
+                submit(members, b"N".join(parts))
+                parts, members, size = [], [], 0
+        if members:
+            submit(members, b"N".join(parts))
         while pending:
-            n, fut = pending.popleft()
-            collect(n, fut.result())
+            m, fut = pending.popleft()
+            collect(m, fut.result())
     flush()
     return markers, hits, stats
 

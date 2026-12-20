@@ -100,3 +100,28 @@ def test_timings_are_reported(tmp_path):
     tm = {}
     scan(BACT, hmms, timings=tm)
     assert tm["t_genes"] > 0 and tm["t_hmm"] > 0
+
+
+def test_packing_short_contigs_gives_the_same_orfs_and_hits(tmp_path):
+    import random
+    random.seed(3)
+    # many short contigs: random ones, real bacterial ones, some with N runs
+    recs = [(n, s) for n, s in read_fasta(BACT)] + [(n, s) for n, s in read_fasta(EUK)]
+    for i in range(200):
+        L = random.randint(1000, 6000)
+        s = "".join(random.choice("ACGT") for _ in range(L))
+        if i % 9 == 0:
+            s = s[:400] + "N" * 30 + s[430:]
+        recs.append((f"r{i}", s))
+    fa = tmp_path / "mix.fa"
+    fa.write_text("".join(f">{n}\n{s}\n" for n, s in recs))
+    hmms = load_hmms(HMMS)
+    one, hits1, st1 = orf_gate(fa, hmms, pack_bp=1)          # every contig alone
+    packed, hits2, st2 = orf_gate(fa, hmms, pack_bp=50_000)   # packs of ~50 kb
+    assert st1["n_orfs"] == st2["n_orfs"] and st1["orf_residues"] == st2["orf_residues"]
+    key = lambda hs: sorted((h["contig"], h["start"], h["end"], h["strand"], h["marker"]) for h in hs)
+    assert hits1 and key(hits1) == key(hits2)
+    assert one == packed
+    # the ORFs themselves, contig by contig
+    for n, s in recs[:20]:
+        assert sorted(long_orfs(s)) == sorted(long_orfs(s.encode()))
