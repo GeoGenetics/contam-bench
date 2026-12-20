@@ -19,42 +19,71 @@ BLOCK = 1 << 26  # 64 MiB read at a time
 
 
 def read_fasta_bytes(path: str | Path, block: int = BLOCK) -> Iterator[tuple[str, bytes]]:
-    """Yield (sequence id, sequence as bytes). Reads large blocks and removes line
-    breaks with one C-level call per record, instead of a Python step per line
-    (a human genome has ~40 million lines). The id is the header up to the first
-    whitespace; all whitespace inside the sequence is dropped."""
+    """Yield (sequence id, sequence as bytes). Reads large blocks; each record's
+    pieces are kept in a list and joined once, and line breaks are removed with
+    one C-level call per record, instead of a Python step per line (a human
+    genome has ~40 million lines) or a buffer that is copied as it grows. The id
+    is the header up to the first whitespace; whitespace inside the sequence is
+    dropped."""
     opener = gzip.open if str(path).endswith(".gz") else open
-    buf = b""
+    header: bytes | None = None   # current record's header line (without '>')
+    pieces: list[bytes] = []      # its sequence so far, line breaks included
+    tail = b""                    # end of the previous block if it may hold a cut header
     with opener(path, "rb") as fh:
         while True:
             chunk = fh.read(block)
-            if chunk:
-                buf += chunk
-            # complete records: from a '>' at a line start up to the next one
-            start = 0 if buf.startswith(b">") else buf.find(b"\n>") + 1
-            if start == 0 and not buf.startswith(b">"):
-                if not chunk:
-                    return
-                continue
+            data = tail + chunk if tail else chunk
+            tail = b""
+            if not data:
+                break
+            pos = 0
+            if header is None and pieces == []:
+                # file start: skip anything before the first '>'
+                first = data.find(b">")
+                if first < 0:
+                    continue
+                pos = first
             while True:
-                nxt = buf.find(b"\n>", start + 1)
+                if data.startswith(b">", pos) and (pos == 0 or data[pos - 1:pos] == b"\n"):
+                    nl = data.find(b"\n", pos)
+                    if nl < 0:              # header cut by the block end
+                        if not chunk:
+                            if header is not None:
+                                yield _finish(header, pieces)
+                            yield _finish(data[pos + 1:], [])
+                            header = None
+                            pieces = []
+                            break
+                        tail = data[pos:]
+                        break
+                    if header is not None:
+                        yield _finish(header, pieces)
+                    header, pieces = data[pos + 1:nl], []
+                    pos = nl + 1
+                    continue
+                nxt = data.find(b"\n>", pos)
                 if nxt < 0:
+                    if chunk and data.endswith(b"\n") is False and data.rfind(b"\n") < len(data) - 1:
+                        # keep the last partial line so a '>' at its start is not missed
+                        cut = data.rfind(b"\n") + 1
+                        if cut > pos:
+                            pieces.append(data[pos:cut])
+                        tail = data[max(cut, pos):]
+                    else:
+                        pieces.append(data[pos:])
                     break
-                yield _record(buf[start:nxt])
-                start = nxt + 1
-            buf = buf[start:]
+                pieces.append(data[pos:nxt + 1])
+                pos = nxt + 1
             if not chunk:
-                if buf.strip():
-                    yield _record(buf)
-                return
+                break
+    if header is not None:
+        yield _finish(header, pieces)
 
 
-def _record(raw: bytes) -> tuple[str, bytes]:
-    nl = raw.find(b"\n")
-    header, body = (raw, b"") if nl < 0 else (raw[:nl], raw[nl + 1:])
-    fields = header[1:].split()
+def _finish(header: bytes, pieces: list[bytes]) -> tuple[str, bytes]:
+    fields = header.split()
     name = fields[0].decode() if fields else ""
-    return name, body.translate(None, _WHITESPACE)
+    return name, b"".join(pieces).translate(None, _WHITESPACE)
 
 
 def read_fasta(path: str | Path) -> Iterator[tuple[str, str]]:
