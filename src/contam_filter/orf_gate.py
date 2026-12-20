@@ -26,7 +26,7 @@ import pyhmmer
 
 from .fasta import read_fasta
 from .marker_scan import (_CODE, ALPHABET, MIN_GENE_UNIQUENESS, _marker_id,
-                          _strip_version, kmer_uniqueness, scan)
+                          _strip_version, scan, search_chunks)
 from .organelles import organelle_ids
 
 # Standard genetic code, codon index 16*b1 + 4*b2 + b3 with A=0, C=1, G=2, T=3.
@@ -34,6 +34,16 @@ CODE = "KNKNTTTTRSRSIIMIQHQHPPPPRRRRLLLLEDEDAAAAGGGGVVVV*Y*YSSSS*CWCLFLF"
 _AA = np.frombuffer(CODE.encode(), dtype=np.uint8)
 _STOP = ord("*")
 MIN_CODONS = 100
+PROTEIN_K = 5           # k-mer size of the protein repeat check
+
+
+def protein_uniqueness(prot: str, k: int = PROTEIN_K) -> float:
+    """Distinct k-mers / all k-mers of a protein: ~1 for real proteins, low for the
+    periodic peptides Prodigal or an ORF scan reads out of tandem repeats."""
+    n = len(prot) - k + 1
+    return len({prot[i:i + k] for i in range(n)}) / n if n > 0 else 0.0
+
+
 
 
 def long_orfs(seq: str, min_codons: int = MIN_CODONS):
@@ -76,17 +86,19 @@ def orf_gate(
     min_orf_uniqueness: float = MIN_GENE_UNIQUENESS,
 ) -> tuple[dict[str, set], list[dict], dict]:
     """Search long ORFs of one assembly with marker HMMs (trusted cutoffs).
-    Returns markers per contig, the hits (best marker per ORF) and counts.
+    Returns markers per contig, the hits (best marker per ORF) and counts with
+    the time spent reading, finding ORFs and searching (t_read, t_orfs, t_hmm).
     Organelle contigs and contigs shorter than min_contig_len are skipped, as in
-    the scan; ORFs that are tandem repeats (16-mer uniqueness below
-    min_orf_uniqueness) are not searched."""
+    the scan. A hit on a tandem-repeat ORF (protein 5-mer uniqueness below
+    min_orf_uniqueness) is dropped; only hits are checked, not every ORF."""
     if not all(h.cutoffs.trusted_available() for h in hmms):
         raise ValueError("the ORF gate needs HMMs with trusted cutoffs")
     skip = organelle_ids(assembly_report)
     skip_base = {_strip_version(s) for s in skip}
     markers: dict[str, set] = {}
     hits: list[dict] = []
-    stats = {"bp": 0, "n_contigs": 0, "n_orfs": 0, "orf_residues": 0, "n_repeat_orfs": 0}
+    stats = {"bp": 0, "n_contigs": 0, "n_orfs": 0, "orf_residues": 0, "n_repeat_hits": 0,
+             "t_read": 0.0, "t_orfs": 0.0, "t_hmm": 0.0}
     batch: list = []
     meta: dict[str, tuple] = {}
     residues = 0
@@ -95,44 +107,43 @@ def orf_gate(
         nonlocal residues
         if not batch:
             return
+        t0 = time.perf_counter()
         best: dict[str, dict] = {}
-        for top in pyhmmer.hmmer.hmmsearch(hmms, batch, cpus=cpus, bit_cutoffs="trusted"):
+        for top in search_chunks(hmms, batch, cpus, bit_cutoffs="trusted"):
             marker = _marker_id(top.query)
             for hit in top:
                 if not hit.included:
                     continue
                 oid = hit.name if isinstance(hit.name, str) else hit.name.decode()
                 if oid not in best or hit.score > best[oid]["bitscore"]:
-                    contig, strand, start, end = meta[oid]
+                    contig, strand, start, end, _ = meta[oid]
                     best[oid] = {"contig": contig, "orf": oid, "start": start, "end": end,
                                  "strand": strand, "marker": marker,
                                  "bitscore": round(hit.score, 1)}
-        for h in best.values():
+        for oid, h in best.items():
+            if min_orf_uniqueness > 0 and protein_uniqueness(meta[oid][4]) < min_orf_uniqueness:
+                stats["n_repeat_hits"] += 1
+                continue
             markers[h["contig"]].add(h["marker"])
             hits.append(h)
         batch.clear()
         meta.clear()
         residues = 0
+        stats["t_hmm"] += time.perf_counter() - t0
 
     def orfs_of(seq: str):
-        out = []
-        for strand, start, end, prot in long_orfs(seq, min_codons):
-            if min_orf_uniqueness > 0 and kmer_uniqueness(seq[start - 1:end]) < min_orf_uniqueness:
-                out.append(None)
-                continue
-            out.append((strand, start, end, prot))
-        return out
+        t0 = time.perf_counter()
+        out = list(long_orfs(seq, min_codons))
+        return out, time.perf_counter() - t0
 
-    def collect(name: str, orfs) -> None:
+    def collect(name: str, result) -> None:
         nonlocal residues
+        orfs, t = result
+        stats["t_orfs"] += t
         markers[name] = set()
-        for i, o in enumerate(orfs, 1):
-            if o is None:
-                stats["n_repeat_orfs"] += 1
-                continue
-            strand, start, end, prot = o
+        for i, (strand, start, end, prot) in enumerate(orfs, 1):
             oid = f"{name}|o{i}"
-            meta[oid] = (name, strand, start, end)
+            meta[oid] = (name, strand, start, end, prot)
             batch.append(pyhmmer.easel.TextSequence(name=oid.encode(), sequence=prot).digitize(ALPHABET))
             stats["n_orfs"] += 1
             stats["orf_residues"] += len(prot)
@@ -143,7 +154,14 @@ def orf_gate(
     workers = max(1, cpus)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         pending: deque = deque()
-        for name, seq in read_fasta(fasta):
+        records = read_fasta(fasta)
+        while True:
+            t0 = time.perf_counter()
+            rec = next(records, None)
+            stats["t_read"] += time.perf_counter() - t0
+            if rec is None:
+                break
+            name, seq = rec
             if name in skip or _strip_version(name) in skip_base or len(seq) < min_contig_len:
                 continue
             stats["bp"] += len(seq)
@@ -160,7 +178,8 @@ def orf_gate(
 
 
 BENCH_COLUMNS = ["genome", "method", "bp", "seconds", "gb_per_hour", "n_units",
-                 "n_markers", "markers", "n_marker_contigs", "gate_open"]
+                 "n_markers", "markers", "n_marker_contigs", "gate_open",
+                 "t_read", "t_genes", "t_hmm"]
 COMPARE_COLUMNS = ["genome", "same_verdict", "prodigal_markers", "orf_markers",
                    "only_prodigal", "only_orf", "contigs_only_prodigal", "contigs_only_orf"]
 
@@ -204,8 +223,11 @@ def bench(manifest: str | Path, hmms: list, outdir: str | Path, cpus: int = 1,
                     per_contig, _, st = orf_gate(r["fasta"], hmms, report, min_contig_len,
                                                  min_codons, cpus)
                     bp, units = st["bp"], st["n_orfs"]
+                    tm = {"t_read": st["t_read"], "t_genes": st["t_orfs"], "t_hmm": st["t_hmm"]}
                 elif method == "prodigal":
-                    contigs, _ = scan(r["fasta"], hmms, report, min_contig_len, cpus=cpus)
+                    tm = {}
+                    contigs, _ = scan(r["fasta"], hmms, report, min_contig_len, cpus=cpus,
+                                      timings=tm)
                     scanned = [c for c in contigs.values() if c.status == "scanned"]
                     per_contig = {c.contig: set(c.markers) for c in scanned}
                     bp, units = sum(c.length for c in scanned), sum(c.n_genes for c in scanned)
@@ -222,6 +244,7 @@ def bench(manifest: str | Path, hmms: list, outdir: str | Path, cpus: int = 1,
                     "markers": ",".join(sorted(distinct)),
                     "n_marker_contigs": sum(bool(m) for m in per_contig.values()),
                     "gate_open": int(len(distinct) >= gate_min_markers),
+                    **{k: round(tm.get(k, 0.0), 1) for k in ("t_read", "t_genes", "t_hmm")},
                 })
                 bfh.flush()
             if {"orf", "prodigal"} <= set(found):

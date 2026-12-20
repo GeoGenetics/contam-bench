@@ -165,10 +165,17 @@ searched with the marker HMMs (trusted cutoffs; organelle contigs, contigs
 < 1 kb and tandem-repeat ORFs skipped as in the scan). Prodigal would then run
 only on assemblies where the gate opens, for the family step.
 
-For the catalogue (13.7 Tbp of eukaryote genomes + 115 Gbp PhyloNorway) the
-Prodigal scan at ~20 Gb/h per 32-core node takes ~4 weeks on one node. On
-random 60% AT sequence the ORF pass runs ~40x faster than Prodigal per core and
-leaves ~1% of the six-frame sequence to search. `gate-bench` measures this on
+First benchmark (20 Dec 2026, 12 assemblies, 32 cores): the ORF gate gives the
+same verdict and the same markers as the Prodigal scan on all 12 (human, Arabidopsis
+and Chlamydomonas clean and with 1% bacteria; 4 contaminated and 2 clean PhyloNorway
+assemblies). Speed was the same order (human 14 vs 15-17 Gb/h): Prodigal is not the
+bottleneck, as pyrodigal alone runs ~0.8 Mb/s per core. GC-rich genomes have far more
+long ORFs (stops are AT-rich: Chlamydomonas 549,000 ORFs vs 156,000 genes). Since
+then: the HMM search is split over sequence chunks when there are fewer HMMs than
+threads (pyhmmer parallelises over HMMs: 11 markers kept at most 11 cores busy),
+the repeat check runs on hits only, and bench.tsv reports the time spent reading
+(t_read), calling genes or finding ORFs (t_genes, summed over threads) and
+searching (t_hmm). `gate-bench` measures this on
 real assemblies and checks that both give the same markers:
 
 ```bash

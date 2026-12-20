@@ -36,6 +36,7 @@ Two reporting modes:
 from __future__ import annotations
 
 import csv
+import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -78,6 +79,27 @@ def kmer_uniqueness(seq: str, k: int = KMER, window: int = KMER_WINDOW) -> float
     w = win[valid].astype(np.uint64)
     codes = (w << (np.arange(k - 1, -1, -1, dtype=np.uint64) * np.uint64(2))).sum(axis=1)
     return len(np.unique(codes)) / len(codes)
+
+
+def search_chunks(hmms: list, seqs: list, cpus: int, **kwargs):
+    """hmmsearch over `seqs`, yielding TopHits. pyhmmer parallelises over HMMs, so
+    with fewer HMMs than threads (11 gate markers on 32 cores) most cores idle;
+    then the sequences are split into chunks searched in parallel instead. Hits
+    passing bit-score cutoffs are the same either way (E-values are not, as they
+    depend on the number of sequences searched together)."""
+    cpus = max(1, cpus)
+    if cpus == 1 or len(hmms) >= cpus or len(seqs) < 2 * cpus:
+        yield from pyhmmer.hmmer.hmmsearch(hmms, seqs, cpus=cpus, **kwargs)
+        return
+    size = -(-len(seqs) // cpus)
+    chunks = [seqs[i:i + size] for i in range(0, len(seqs), size)]
+
+    def one(chunk):
+        return list(pyhmmer.hmmer.hmmsearch(hmms, chunk, cpus=1, **kwargs))
+
+    with ThreadPoolExecutor(max_workers=len(chunks)) as pool:
+        for tops in pool.map(one, chunks):
+            yield from tops
 
 
 def strong_motif(motif) -> bool:
@@ -189,6 +211,7 @@ def scan(
     te_hmms: list | None = None,
     cutoff: str = "trusted",
     min_gene_uniqueness: float = MIN_GENE_UNIQUENESS,
+    timings: dict | None = None,
 ) -> tuple[dict[str, ContigResult], list[dict]]:
     """Scan one assembly. Returns per-contig results and a list of marker hits
     (best marker per predicted gene). te_hmms: transposon HMMs (with gathering
@@ -199,7 +222,10 @@ def scan(
     min_gene_uniqueness: a gene whose DNA has a lower k-mer uniqueness (distinct /
     all 16-mers) is a tandem repeat read through by Prodigal; it still counts in
     the gene-structure features but is not searched, since repetitive peptides can
-    pass HMM cutoffs by chance. 0 searches every gene."""
+    pass HMM cutoffs by chance. 0 searches every gene.
+    timings: if a dict is given, the seconds spent reading the FASTA (t_read),
+    calling genes, summed over threads (t_genes) and in the HMM search (t_hmm)
+    are added to it."""
     if cutoff not in ("trusted", "gathering"):
         raise ValueError(f"unknown cutoff {cutoff}")
     skip = organelle_ids(assembly_report)
@@ -217,6 +243,7 @@ def scan(
     hits: list[dict] = []
     batch: list = []
     te_genes: set[str] = set()
+    tm = {"t_read": 0.0, "t_genes": 0.0, "t_hmm": 0.0}
 
     def passes(marker: str, score: float, ev: float) -> bool:
         if use_tc:
@@ -226,6 +253,7 @@ def scan(
     def flush() -> None:
         if not batch:
             return
+        t_start = time.perf_counter()
         if report_evalue is not None:
             kwargs = {"E": report_evalue}
         elif use_tc:
@@ -233,7 +261,9 @@ def scan(
         else:
             kwargs = {"E": evalue}
         best: dict[str, dict] = {}
-        for top in pyhmmer.hmmer.hmmsearch(hmms, batch, cpus=cpus, **kwargs):
+        search = (search_chunks(hmms, batch, cpus, **kwargs) if "bit_cutoffs" in kwargs
+                  else pyhmmer.hmmer.hmmsearch(hmms, batch, cpus=cpus, **kwargs))
+        for top in search:
             marker = _marker_id(top.query)
             for hit in top:
                 if not hit.included:
@@ -262,17 +292,21 @@ def scan(
                         te_genes.add(hit.name if isinstance(hit.name, str) else hit.name.decode())
         batch.clear()
         genes_meta.clear()
+        tm["t_hmm"] += time.perf_counter() - t_start
 
     def call_genes(seq: str):
+        t_start = time.perf_counter()
         seq = seq.upper()
         gc = seq.count("G") + seq.count("C")
         genes = finder.find_genes(seq.encode())
         uniq = ([kmer_uniqueness(seq[g.begin - 1:g.end]) for g in genes]
                 if min_gene_uniqueness > 0 else None)
-        return (genes, gc, gc + seq.count("A") + seq.count("T"), kmer_uniqueness(seq), uniq)
+        return (genes, gc, gc + seq.count("A") + seq.count("T"), kmer_uniqueness(seq), uniq,
+                time.perf_counter() - t_start)
 
     def collect(name: str, called) -> None:
         genes, res = called[0], contigs[name]
+        tm["t_genes"] += called[5]
         res.gc_bp, res.acgt_bp, res.kmer_uniqueness = called[1], called[2], called[3]
         for i, gene in enumerate(genes, 1):
             glen = gene.end - gene.begin + 1
@@ -297,7 +331,14 @@ def scan(
     workers = max(1, cpus)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         pending: deque = deque()
-        for name, seq in read_fasta(fasta):
+        records = read_fasta(fasta)
+        while True:
+            t_start = time.perf_counter()
+            rec = next(records, None)
+            tm["t_read"] += time.perf_counter() - t_start
+            if rec is None:
+                break
+            name, seq = rec
             res = ContigResult(contig=name, length=len(seq), status="scanned")
             contigs[name] = res
             if name in skip or _strip_version(name) in skip_base:
@@ -316,6 +357,9 @@ def scan(
     flush()
     for res in contigs.values():
         res.finish(te_genes)
+    if timings is not None:
+        for k, v in tm.items():
+            timings[k] = timings.get(k, 0.0) + v
     return contigs, hits
 
 

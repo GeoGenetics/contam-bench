@@ -72,3 +72,31 @@ def test_manifest_with_a_bad_header_fails(tmp_path):
     empty.write_text("genome\tfasta\tassembly_report\n")
     with pytest.raises(ValueError, match="no assemblies"):
         read_manifest(empty)
+
+
+def test_chunked_search_gives_the_same_hits_and_repeats_are_dropped():
+    import pyhmmer
+    from contam_filter.marker_scan import ALPHABET, search_chunks
+    from contam_filter.orf_gate import protein_uniqueness
+    hmms = load_hmms(HMMS)
+    seqs = []
+    for name, seq in read_fasta(BACT):
+        for i, (_, _, _, prot) in enumerate(long_orfs(seq)):
+            seqs.append(pyhmmer.easel.TextSequence(name=f"{name}|{i}".encode(), sequence=prot).digitize(ALPHABET))
+    def hits(tops):
+        return sorted((t.query.name, h.name) for t in tops for h in t if h.included)
+    one = hits(pyhmmer.hmmer.hmmsearch(hmms, seqs, cpus=1, bit_cutoffs="trusted"))
+    many = hits(search_chunks(hmms, seqs, 8, bit_cutoffs="trusted"))
+    assert one and one == many
+    micro = next(long_orfs("ATGGCAG" * 300, 60))[3]
+    assert protein_uniqueness(micro) < 0.1
+    assert all(protein_uniqueness(s.textize().sequence) > 0.9 for s in seqs[:20])
+
+
+def test_timings_are_reported(tmp_path):
+    hmms = load_hmms(HMMS)
+    _, _, st = orf_gate(BACT, hmms)
+    assert st["t_orfs"] > 0 and st["t_hmm"] > 0
+    tm = {}
+    scan(BACT, hmms, timings=tm)
+    assert tm["t_genes"] > 0 and tm["t_hmm"] > 0
