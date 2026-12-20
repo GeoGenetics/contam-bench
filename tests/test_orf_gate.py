@@ -59,3 +59,16 @@ def test_bench_outputs(tmp_path):
     c = {r["genome"]: r for r in _rows(tmp_path / "b" / "compare.tsv")}
     assert c["bact"]["same_verdict"] == "1" and c["bact"]["only_prodigal"] == ""
     assert c["euk"]["orf_markers"] == "0"
+
+
+def test_manifest_with_a_bad_header_fails(tmp_path):
+    import pytest
+    from contam_filter.orf_gate import read_manifest
+    bad = tmp_path / "bad.tsv"
+    bad.write_text("\x1b]633;C\x07genome\tfasta\tassembly_report\nx\t/a.fa\t\n")
+    with pytest.raises(ValueError, match="header"):
+        read_manifest(bad)
+    empty = tmp_path / "empty.tsv"
+    empty.write_text("genome\tfasta\tassembly_report\n")
+    with pytest.raises(ValueError, match="no assemblies"):
+        read_manifest(empty)

@@ -166,9 +166,18 @@ COMPARE_COLUMNS = ["genome", "same_verdict", "prodigal_markers", "orf_markers",
 
 
 def read_manifest(path: str | Path) -> list[dict]:
-    """Tab-separated: genome, fasta, assembly_report (may be empty)."""
+    """Tab-separated with header genome, fasta, assembly_report (may be empty).
+    Fails loudly on a header it cannot read (for example terminal control codes
+    written into the file) or a manifest without rows."""
     with open(path) as fh:
-        return [r for r in csv.DictReader(fh, delimiter="\t") if r.get("genome")]
+        reader = csv.DictReader(fh, delimiter="\t")
+        if not reader.fieldnames or reader.fieldnames[:2] != ["genome", "fasta"]:
+            raise ValueError(f"{path}: header must start with genome<TAB>fasta, got "
+                             f"{reader.fieldnames[:2] if reader.fieldnames else None!r}")
+        rows = [r for r in reader if r.get("genome")]
+    if not rows:
+        raise ValueError(f"{path}: no assemblies listed")
+    return rows
 
 
 def bench(manifest: str | Path, hmms: list, outdir: str | Path, cpus: int = 1,
