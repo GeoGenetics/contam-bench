@@ -197,6 +197,25 @@ contam-filter gate-bench manifest.tsv --hmms TIGRFAMs.hmm \
 `bench.tsv`: seconds and Gb/h per assembly and method; `compare.tsv`: whether the
 gate verdicts agree, markers and marker-carrying contigs found by one way only.
 
+### Detection curve and length profile (`detection-curve`, `length-profile`)
+
+The gate finds a marker when most of a marker gene (0.55-1.8 kb) lies in one
+contig, so its sensitivity falls with contig length (at ~0.55 kb contigs it found
+5% contamination but not 1%; at 5 kb, 1%). The aim is a catalogue filter on the
+fraction of bases in contigs >= L, with L set by the gate, in place of the contig
+N50 rule. `detection-curve` spikes fragments of chosen median lengths into a clean
+host at several contamination levels and seeds and runs the gate; `curve.tsv` has
+one row per run, `summary.tsv` the gate-open rate and markers per length and
+level. `length-profile` gives N50, N90 and the fraction of bases in contigs >= L
+for every assembly of a manifest.
+
+```bash
+contam-filter detection-curve host.fa --bacteria b1.fna.gz b2.fna.gz ... \
+    --hmms TIGRFAMs.hmm --markers-table resources/markers/panel_qc_markers.tsv \
+    --cpus 32 -o detection_curve
+contam-filter length-profile manifest.tsv -o length_profile.tsv
+```
+
 ### Real data: PhyloNorway with GENEX (`config/phylonorway.yaml`)
 
 GENEX (Oskolkov et al. 2025) aligned microbial pseudo-reads (GTDB 214) to the

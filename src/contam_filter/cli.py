@@ -80,6 +80,29 @@ def main(argv: list[str] | None = None) -> int:
     gb.add_argument("--cpus", type=int, default=1)
     gb.add_argument("-o", "--outdir", required=True)
 
+    dc = sub.add_parser("detection-curve",
+                        help="gate sensitivity against contaminant contig length (spike-in)")
+    dc.add_argument("host", help="clean host assembly (FASTA)")
+    dc.add_argument("--bacteria", nargs="+", required=True, help="bacterial genome FASTAs")
+    dc.add_argument("--hmms", required=True)
+    dc.add_argument("--markers-table")
+    dc.add_argument("--recommendation", nargs="+", default=["qc"])
+    dc.add_argument("--lengths", nargs="+", type=int, default=[500, 1000, 2000, 3000, 5000, 10000])
+    dc.add_argument("--fractions", nargs="+", type=float, default=[0.005, 0.01, 0.02, 0.05])
+    dc.add_argument("--seeds", nargs="+", type=int, default=[1, 2, 3])
+    dc.add_argument("--per-replicate", type=int, default=5, help="bacteria drawn per seed")
+    dc.add_argument("--sigma", type=float, default=0.5)
+    dc.add_argument("--min-contig-len", type=int, default=300)
+    dc.add_argument("--host-report", help="host assembly report (organelles skipped)")
+    dc.add_argument("--cpus", type=int, default=1)
+    dc.add_argument("-o", "--outdir", required=True)
+
+    lp = sub.add_parser("length-profile",
+                        help="N50, N90 and fraction of bases in contigs >= L, per assembly")
+    lp.add_argument("manifest", help="TSV: genome, fasta (as for gate-bench)")
+    lp.add_argument("--cutoffs", nargs="+", type=int, default=[500, 1000, 2000, 3000, 5000, 10000])
+    lp.add_argument("-o", "--out", required=True)
+
     e = sub.add_parser("evaluate", help="score per-contig flags against a truth table")
     e.add_argument("--truth", required=True)
     e.add_argument("--contigs", required=True)
@@ -233,6 +256,18 @@ def main(argv: list[str] | None = None) -> int:
         acc = marker_accessions(a.markers_table, set(a.recommendation)) if a.markers_table else None
         bench(a.manifest, load_hmms(a.hmms, acc), a.outdir, a.cpus, tuple(a.methods),
               a.min_contig_len, a.min_codons)
+    elif a.cmd == "detection-curve":
+        from .detection import detection_curve
+        from .hmms import marker_accessions
+        from .marker_scan import load_hmms
+        acc = marker_accessions(a.markers_table, set(a.recommendation)) if a.markers_table else None
+        detection_curve(a.host, a.bacteria, load_hmms(a.hmms, acc), a.outdir, a.lengths,
+                        a.fractions, a.seeds, a.per_replicate, a.sigma,
+                        min_len=a.min_contig_len, min_contig_len=a.min_contig_len,
+                        host_report=a.host_report, cpus=a.cpus)
+    elif a.cmd == "length-profile":
+        from .detection import length_profiles
+        length_profiles(a.manifest, a.out, a.cutoffs)
     elif a.cmd == "human-scan":
         from pathlib import Path
         from .human_scan import scan as hscan, write_outputs as hwrite
