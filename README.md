@@ -194,6 +194,13 @@ contam-filter gate-bench manifest.tsv --hmms TIGRFAMs.hmm \
     --cpus 32 -o gate_bench
 ```
 
+ORFs longer than 40,000 residues are not searched (`n_long_orfs` in bench.tsv):
+stop-free repeat arrays such as (AT)n or centromeric satellites in chromosome-level
+assemblies otherwise give "ORFs" over pyhmmer's 100,000-residue limit, which ended
+57 of 194 batches of the catalogue test build (Dec 2026); titin is ~35,000 aa, a
+marker 300-900 aa. gate-bench prints each genome before scanning it, and a genome
+that fails gets a row with its error instead of ending the run.
+
 `bench.tsv`: seconds and Gb/h per assembly and method; `compare.tsv`: whether the
 gate verdicts agree, markers and marker-carrying contigs found by one way only.
 

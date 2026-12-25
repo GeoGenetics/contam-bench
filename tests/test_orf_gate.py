@@ -131,3 +131,25 @@ def test_tune_malloc_is_safe_to_call():
     from contam_filter.memory import tune_malloc
     assert tune_malloc() in (True, False)
     assert tune_malloc() in (True, False)   # twice is fine
+
+
+def test_stop_free_repeat_array_does_not_reach_pyhmmer(tmp_path):
+    """A 400 kb (AT)n array has no stop codon in any frame: a 133,000-residue
+    'ORF', over pyhmmer's 100,000 limit. It must be skipped, not crash the run."""
+    fa = tmp_path / "at.fa"
+    fa.write_text(BACT.read_text() + ">at_array\n" + "AT" * 200_000 + "\n")
+    hmms = load_hmms(HMMS)
+    per_contig, hits, st = orf_gate(fa, hmms)
+    assert st["n_long_orfs"] >= 1
+    plain, _, _ = orf_gate(BACT, hmms)
+    assert {c: m for c, m in per_contig.items() if m} == {c: m for c, m in plain.items() if m}
+
+
+def test_bench_continues_after_a_failing_genome(tmp_path, capsys):
+    man = tmp_path / "m.tsv"
+    man.write_text(f"genome\tfasta\tassembly_report\nmissing\t{tmp_path}/nope.fa\t\nbact\t{BACT}\t\n")
+    bench(man, load_hmms(HMMS), tmp_path / "b", methods=("orf",))
+    rows = {r["genome"]: r for r in _rows(tmp_path / "b" / "bench.tsv")}
+    assert rows["missing"]["error"] and rows["bact"]["error"] == "" and rows["bact"]["gate_open"] == "1"
+    err = capsys.readouterr().err
+    assert "gate-bench: missing (orf)" in err and "FAILED" in err

@@ -16,6 +16,7 @@ replace the scan as the catalogue's first gate.
 from __future__ import annotations
 
 import csv
+import sys
 import time
 from bisect import bisect_right
 from collections import deque
@@ -36,6 +37,9 @@ _AA = np.frombuffer(CODE.encode(), dtype=np.uint8)
 _STOP = ord("*")
 MIN_CODONS = 100
 PACK_BP = 4_000_000     # short contigs are scanned together, up to this many bases
+MAX_ORF_AA = 40_000     # longer stop-free stretches are repeat arrays ((AT)n, satellites in
+                        # chromosome-level assemblies), not proteins: titin is ~35,000 aa, a
+                        # marker 300-900 aa; pyhmmer refuses sequences over 100,000 residues
 PROTEIN_K = 5           # k-mer size of the protein repeat check
 
 
@@ -88,6 +92,7 @@ def orf_gate(
     batch_residues: int = 20_000_000,
     min_orf_uniqueness: float = MIN_GENE_UNIQUENESS,
     pack_bp: int = PACK_BP,
+    max_orf_aa: int = MAX_ORF_AA,
 ) -> tuple[dict[str, set], list[dict], dict]:
     """Search long ORFs of one assembly with marker HMMs (trusted cutoffs).
     Returns markers per contig, the hits (best marker per ORF) and counts with
@@ -97,7 +102,8 @@ def orf_gate(
     bases, one N between neighbours, and scanned together: an N ends every ORF in
     all frames, so the ORFs are the same as per contig, without the per-contig
     setup cost that dominates assemblies of many short contigs (genome skims).
-    A hit on a tandem-repeat ORF (protein 5-mer uniqueness below
+    ORFs longer than max_orf_aa residues (stop-free repeat arrays) are not
+    searched and are counted in n_long_orfs. A hit on a tandem-repeat ORF (protein 5-mer uniqueness below
     min_orf_uniqueness) is dropped; only hits are checked, not every ORF."""
     if not all(h.cutoffs.trusted_available() for h in hmms):
         raise ValueError("the ORF gate needs HMMs with trusted cutoffs")
@@ -106,6 +112,7 @@ def orf_gate(
     markers: dict[str, set] = {}
     hits: list[dict] = []
     stats = {"bp": 0, "n_contigs": 0, "n_orfs": 0, "orf_residues": 0, "n_repeat_hits": 0,
+             "n_long_orfs": 0,
              "t_read": 0.0, "t_orfs": 0.0, "t_hmm": 0.0}
     batch: list = []
     meta: dict[str, tuple] = {}
@@ -154,6 +161,9 @@ def orf_gate(
         for name, _ in members:
             markers[name] = set()
         for strand, start, end, prot in orfs:
+            if len(prot) > max_orf_aa:
+                stats["n_long_orfs"] += 1
+                continue
             k = bisect_right(offsets, start - 1) - 1
             name, off = members[k]
             counter[k] += 1
@@ -211,7 +221,7 @@ def orf_gate(
 
 BENCH_COLUMNS = ["genome", "method", "bp", "seconds", "gb_per_hour", "n_units",
                  "n_markers", "markers", "n_marker_contigs", "gate_open",
-                 "t_read", "t_genes", "t_hmm"]
+                 "t_read", "t_genes", "t_hmm", "n_long_orfs", "error"]
 COMPARE_COLUMNS = ["genome", "same_verdict", "prodigal_markers", "orf_markers",
                    "only_prodigal", "only_orf", "contigs_only_prodigal", "contigs_only_orf"]
 
@@ -250,21 +260,30 @@ def bench(manifest: str | Path, hmms: list, outdir: str | Path, cpus: int = 1,
             report = r.get("assembly_report") or None
             found: dict[str, dict[str, set]] = {}
             for method in methods:
+                print(f"gate-bench: {r['genome']} ({method})", file=sys.stderr, flush=True)
                 t0 = time.perf_counter()
-                if method == "orf":
-                    per_contig, _, st = orf_gate(r["fasta"], hmms, report, min_contig_len,
-                                                 min_codons, cpus)
-                    bp, units = st["bp"], st["n_orfs"]
-                    tm = {"t_read": st["t_read"], "t_genes": st["t_orfs"], "t_hmm": st["t_hmm"]}
-                elif method == "prodigal":
-                    tm = {}
-                    contigs, _ = scan(r["fasta"], hmms, report, min_contig_len, cpus=cpus,
-                                      timings=tm)
-                    scanned = [c for c in contigs.values() if c.status == "scanned"]
-                    per_contig = {c.contig: set(c.markers) for c in scanned}
-                    bp, units = sum(c.length for c in scanned), sum(c.n_genes for c in scanned)
-                else:
-                    raise ValueError(f"unknown method {method}")
+                tm, n_long = {}, 0
+                try:
+                    if method == "orf":
+                        per_contig, _, st = orf_gate(r["fasta"], hmms, report, min_contig_len,
+                                                     min_codons, cpus)
+                        bp, units, n_long = st["bp"], st["n_orfs"], st["n_long_orfs"]
+                        tm = {"t_read": st["t_read"], "t_genes": st["t_orfs"], "t_hmm": st["t_hmm"]}
+                    elif method == "prodigal":
+                        contigs, _ = scan(r["fasta"], hmms, report, min_contig_len, cpus=cpus,
+                                          timings=tm)
+                        scanned = [c for c in contigs.values() if c.status == "scanned"]
+                        per_contig = {c.contig: set(c.markers) for c in scanned}
+                        bp, units = sum(c.length for c in scanned), sum(c.n_genes for c in scanned)
+                    else:
+                        raise ValueError(f"unknown method {method}")
+                except Exception as exc:   # one bad genome must not end the batch
+                    print(f"gate-bench: {r['genome']} ({method}) FAILED: {exc!r}", file=sys.stderr, flush=True)
+                    bw.writerow({"genome": r["genome"], "method": method,
+                                 "seconds": round(time.perf_counter() - t0, 1),
+                                 "error": f"{type(exc).__name__}: {exc}"[:300]})
+                    bfh.flush()
+                    continue
                 sec = time.perf_counter() - t0
                 found[method] = per_contig
                 distinct = set().union(*per_contig.values()) if per_contig else set()
@@ -277,6 +296,7 @@ def bench(manifest: str | Path, hmms: list, outdir: str | Path, cpus: int = 1,
                     "n_marker_contigs": sum(bool(m) for m in per_contig.values()),
                     "gate_open": int(len(distinct) >= gate_min_markers),
                     **{k: round(tm.get(k, 0.0), 1) for k in ("t_read", "t_genes", "t_hmm")},
+                    "n_long_orfs": n_long, "error": "",
                 })
                 bfh.flush()
             if {"orf", "prodigal"} <= set(found):
