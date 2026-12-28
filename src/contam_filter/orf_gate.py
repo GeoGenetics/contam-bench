@@ -221,7 +221,13 @@ def orf_gate(
 
 BENCH_COLUMNS = ["genome", "method", "bp", "seconds", "gb_per_hour", "n_units",
                  "n_markers", "markers", "n_marker_contigs", "gate_open",
-                 "t_read", "t_genes", "t_hmm", "n_long_orfs", "error"]
+                 "t_read", "t_genes", "t_hmm", "n_long_orfs", "error", "marker_contigs"]
+
+
+def format_marker_contigs(per_contig: dict) -> str:
+    """'contig1:TIGR00084,TIGR00635;contig7:TIGR00362' for the contigs with markers,
+    sorted by contig name."""
+    return ";".join(f"{c}:{','.join(sorted(m))}" for c, m in sorted(per_contig.items()) if m)
 COMPARE_COLUMNS = ["genome", "same_verdict", "prodigal_markers", "orf_markers",
                    "only_prodigal", "only_orf", "contigs_only_prodigal", "contigs_only_orf"]
 
@@ -297,6 +303,7 @@ def bench(manifest: str | Path, hmms: list, outdir: str | Path, cpus: int = 1,
                     "gate_open": int(len(distinct) >= gate_min_markers),
                     **{k: round(tm.get(k, 0.0), 1) for k in ("t_read", "t_genes", "t_hmm")},
                     "n_long_orfs": n_long, "error": "",
+                    "marker_contigs": format_marker_contigs(per_contig),
                 })
                 bfh.flush()
             if {"orf", "prodigal"} <= set(found):

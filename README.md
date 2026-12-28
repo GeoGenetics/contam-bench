@@ -204,6 +204,25 @@ that fails gets a row with its error instead of ending the run.
 `bench.tsv`: seconds and Gb/h per assembly and method; `compare.tsv`: whether the
 gate verdicts agree, markers and marker-carrying contigs found by one way only.
 
+### Reviewing gate hits (`marker_contigs`, `contig-report`)
+
+`bench.tsv` lists the contigs that carry markers (`marker_contigs`, e.g.
+`contig1:TIGR00084,TIGR00635;contig7:TIGR00362`), for contig-level comparison with
+other screens (e.g. FCS-GX EXCLUDE/TRIM/FIX/REVIEW). `contig-report` gives, for
+those contigs (or any listed with `--contigs`), length, GC, the assembly's
+length-weighted median GC, coding density in 5 kb windows and a class:
+`bacterial` (every full window gene-dense, >= 0.7: a free contaminant, remove),
+`possible_integrant` (gene-dense bacterial windows next to sparse host-like ones,
+< 0.5, on one contig, as for Wolbachia inserted in Drosophila ananassae: flag,
+do not remove), `host_like` or `unclear`. Windows shorter than half a window
+(contig ends) do not count towards the class.
+
+```bash
+contam-filter contig-report genome.fna.gz --hmms TIGRFAMs.hmm \
+    --markers-table resources/markers/panel_qc_markers.tsv -o contigs.tsv --cpus 32
+contam-filter contig-report genome.fna.gz --marker-contigs "<marker_contigs from bench.tsv>" -o contigs.tsv
+```
+
 ### Detection curve and length profile (`detection-curve`, `length-profile`)
 
 The gate finds a marker when most of a marker gene (0.55-1.8 kb) lies in one

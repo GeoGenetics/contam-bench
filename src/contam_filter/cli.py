@@ -103,6 +103,19 @@ def main(argv: list[str] | None = None) -> int:
     lp.add_argument("--cutoffs", nargs="+", type=int, default=[500, 1000, 2000, 3000, 5000, 10000])
     lp.add_argument("-o", "--out", required=True)
 
+    cr = sub.add_parser("contig-report",
+                        help="length, GC, coding density and free/integrant class of marker contigs")
+    cr.add_argument("fasta")
+    cr.add_argument("--contigs", nargs="+", help="contig IDs (default: contigs with gate markers)")
+    cr.add_argument("--marker-contigs", help="the marker_contigs value of a bench.tsv row")
+    cr.add_argument("--hmms", help="marker HMMs, to find marker contigs with the gate")
+    cr.add_argument("--markers-table")
+    cr.add_argument("--recommendation", nargs="+", default=["qc"])
+    cr.add_argument("--min-contig-len", type=int, default=300)
+    cr.add_argument("--window", type=int, default=5000)
+    cr.add_argument("--cpus", type=int, default=1)
+    cr.add_argument("-o", "--out", required=True)
+
     e = sub.add_parser("evaluate", help="score per-contig flags against a truth table")
     e.add_argument("--truth", required=True)
     e.add_argument("--contigs", required=True)
@@ -268,6 +281,23 @@ def main(argv: list[str] | None = None) -> int:
     elif a.cmd == "length-profile":
         from .detection import length_profiles
         length_profiles(a.manifest, a.out, a.cutoffs)
+    elif a.cmd == "contig-report":
+        from .contig_report import contig_report
+        if a.contigs:
+            wanted = {c: [] for c in a.contigs}
+        elif a.marker_contigs:
+            wanted = {c: m.split(",") for c, m in (x.split(":", 1) for x in a.marker_contigs.split(";") if x)}
+        else:
+            if not a.hmms:
+                p.error("contig-report needs --contigs, --marker-contigs or --hmms")
+            from .hmms import marker_accessions
+            from .marker_scan import load_hmms
+            from .orf_gate import orf_gate
+            acc = marker_accessions(a.markers_table, set(a.recommendation)) if a.markers_table else None
+            per_contig, _, _ = orf_gate(a.fasta, load_hmms(a.hmms, acc), min_contig_len=a.min_contig_len,
+                                        cpus=a.cpus)
+            wanted = {c: sorted(m) for c, m in per_contig.items() if m}
+        contig_report(a.fasta, wanted, a.out, window=a.window)
     elif a.cmd == "human-scan":
         from pathlib import Path
         from .human_scan import scan as hscan, write_outputs as hwrite
