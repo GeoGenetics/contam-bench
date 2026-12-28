@@ -297,7 +297,13 @@ def main(argv: list[str] | None = None) -> int:
             per_contig, _, _ = orf_gate(a.fasta, load_hmms(a.hmms, acc), min_contig_len=a.min_contig_len,
                                         cpus=a.cpus)
             wanted = {c: sorted(m) for c, m in per_contig.items() if m}
-        contig_report(a.fasta, wanted, a.out, window=a.window)
+        hm = None
+        if a.hmms:
+            from .hmms import marker_accessions
+            from .marker_scan import load_hmms
+            hm = load_hmms(a.hmms, marker_accessions(a.markers_table, set(a.recommendation))
+                           if a.markers_table else None)
+        contig_report(a.fasta, wanted, a.out, window=a.window, hmms=hm)
     elif a.cmd == "human-scan":
         from pathlib import Path
         from .human_scan import scan as hscan, write_outputs as hwrite

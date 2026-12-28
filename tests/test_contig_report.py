@@ -12,26 +12,38 @@ DATA = Path(__file__).parent / "data"
 
 
 def test_classes(tmp_path):
+    from contam_filter.orf_gate import orf_gate
     euk = dict(read_fasta(DATA / "toy_eukaryote.fa"))
     bact = next(iter(dict(read_fasta(DATA / "toy_bacterium.fa")).values()))
+    hmms = load_hmms(DATA / "toy_markers.hmm")
+    _, hits, _ = orf_gate(DATA / "toy_bacterium.fa", hmms)
+    h = hits[0]
+    gene = bact[h["start"] - 1:h["end"]]                 # one marker gene, ~1 kb
     fa = tmp_path / "mix.fa"
     recs = dict(euk)
     recs["free_bacterium"] = bact
     recs["integrant"] = euk["toy_euk_ctg01"] + bact + euk["toy_euk_ctg02"]
+    recs["single_gene"] = euk["toy_euk_ctg04"][:27000] + gene + euk["toy_euk_ctg04"][27000:]
     fa.write_text("".join(f">{n}\n{s}\n" for n, s in recs.items()))
-    rows = contig_report(fa, {"free_bacterium": ["TOY00001"], "integrant": ["TOY00002"],
-                              "toy_euk_ctg04": []}, tmp_path / "r.tsv")
+    want = {"free_bacterium": [], "integrant": [], "single_gene": [], "toy_euk_ctg05": []}
+    rows = contig_report(fa, want, tmp_path / "r.tsv", hmms=hmms)
     cls = {r["contig"]: r["class"] for r in rows}
     assert cls == {"free_bacterium": "bacterial", "integrant": "possible_integrant",
-                   "toy_euk_ctg04": "host_like"}
-    out = list(csv.DictReader(open(tmp_path / "r.tsv"), delimiter="\t"))
-    assert len(out) == 3 and all(r["assembly_median_gc"] for r in out)
-    assert next(r for r in out if r["contig"] == "free_bacterium")["markers"] == "TOY00001"
+                   "single_gene": "host_context", "toy_euk_ctg05": "host_like"}
+    out = {r["contig"]: r for r in csv.DictReader(open(tmp_path / "r.tsv"), delimiter="\t")}
+    assert out["integrant"]["marker_positions"] and int(out["integrant"]["marker_block_kb"]) >= 15
+    assert all(r["assembly_median_gc"] for r in out.values())
+    # without marker positions a mixed contig is not called an integrant
+    plain = {r["contig"]: r["class"] for r in contig_report(fa, want, tmp_path / "p.tsv")}
+    assert plain["integrant"] == "unclear" and plain["free_bacterium"] == "bacterial"
 
 
-def test_short_end_window_is_ignored():
-    assert classify([0.9, 0.9, 0.2], [5000, 5000, 1000]) == "bacterial"
-    assert classify([0.9, 0.9, 0.2], [5000, 5000, 5000]) == "possible_integrant"
+def test_classify_rules():
+    d, s = 0.9, 0.1
+    assert classify([d, d, s], [5000, 5000, 1000])[0] == "bacterial"            # short end ignored
+    assert classify([s, s, d, d, d, s, s], [5000] * 7, marker_windows=[3]) == ("possible_integrant", 3)
+    assert classify([s, s, s, d, s, s, s], [5000] * 7, marker_windows=[3]) == ("host_context", 1)
+    assert classify([s, s, s, s], [5000] * 4)[0] == "host_like"
 
 
 def test_bench_reports_marker_contig_ids(tmp_path):
