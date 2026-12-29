@@ -41,11 +41,16 @@ WINDOW = 5000
 DENSE = 0.7
 SPARSE = 0.5
 MIN_BLOCK = 3          # windows: >= 15 kb of bacteria-like sequence around a marker
+BACTERIAL_FRACTION = 0.8   # share of dense windows above which a contig counts as bacterial
+HOST_FRACTION = 0.2        # share of sparse, host-GC windows an integrant's contig needs
+GC_APART = 0.05            # contig GC this far from the host's: GC can tell them apart
+GC_SAME = 0.03             # sparse and dense windows this close in GC: same organism
 MAX_WINDOWS = 200      # longer contigs: write only the windows near the markers
 NEAR = 10              # windows on each side of a marker written for long contigs
 REPORT_COLUMNS = ["contig", "length", "gc", "assembly_median_gc", "gc_difference",
                   "coding_density", "n_genes", "min_window", "n_sparse_windows",
-                  "markers", "class", "marker_positions", "marker_block_kb", "windows"]
+                  "markers", "class", "marker_positions", "marker_block_kb",
+                  "dense_fraction", "sparse_fraction", "gc_dense", "gc_sparse", "windows"]
 
 
 def _weighted_median(values: list[tuple[float, int]]) -> float:
@@ -61,9 +66,15 @@ def _weighted_median(values: list[tuple[float, int]]) -> float:
 
 def classify(windows: list[float], lengths: list[int], window: int = WINDOW,
              dense: float = DENSE, sparse: float = SPARSE,
-             marker_windows: list[int] | None = None, min_block: int = MIN_BLOCK) -> tuple[str, int]:
+             marker_windows: list[int] | None = None, min_block: int = MIN_BLOCK,
+             win_gc: list[float] | None = None, host_gc: float | None = None) -> tuple[str, int]:
     """Class of a contig and the length (in windows) of the longest gene-dense
-    block that contains a marker (0 if no marker position is known)."""
+    block that contains a marker (0 if no marker position is known).
+    Bacterial genomes have some sparse stretches (rRNA operons, prophages,
+    repeats), so a contig counts as bacterial when most windows are dense, or
+    when GC separates it from the host and its sparse windows share the dense
+    windows' GC. An integrant needs a real host part: sparse windows with the
+    host's GC."""
     full_idx = [i for i, n in enumerate(lengths) if n >= window // 2] or list(range(len(windows)))
     full = [windows[i] for i in full_idx]
     if not full:
@@ -78,16 +89,26 @@ def classify(windows: list[float], lengths: list[int], window: int = WINDOW,
         while b < len(windows) - 1 and windows[b + 1] >= dense:
             b += 1
         block = max(block, b - a + 1)
-    if all(d >= dense for d in full):
+    dense_frac = sum(d >= dense for d in full) / len(full)
+    sparse_idx = [i for i in full_idx if windows[i] < sparse]
+    dense_idx = [i for i in full_idx if windows[i] >= dense]
+    host_part = len(sparse_idx) / len(full)
+    if win_gc is not None and host_gc is not None and sparse_idx and dense_idx:
+        g_sparse = sum(win_gc[i] for i in sparse_idx) / len(sparse_idx)
+        g_dense = sum(win_gc[i] for i in dense_idx) / len(dense_idx)
+        if abs(g_dense - host_gc) >= GC_APART and abs(g_sparse - g_dense) <= GC_SAME:
+            return "bacterial", block              # sparse stretches with bacterial GC
+        host_like_sparse = [i for i in sparse_idx if abs(win_gc[i] - host_gc) < abs(win_gc[i] - g_dense)
+                            or abs(g_dense - host_gc) < GC_APART]
+        host_part = len(host_like_sparse) / len(full)
+    if dense_frac >= BACTERIAL_FRACTION:
         return "bacterial", block
-    has_sparse = any(d < sparse for d in full)
     if marker_windows:
-        if block >= min_block and has_sparse:
+        if block >= min_block and host_part >= HOST_FRACTION:
             return "possible_integrant", block
         if block < min_block and sum(full) / len(full) < dense:
             return "host_context", block
         return "unclear", block
-    # no marker position: host-like only if no block of dense windows could hold bacteria
     longest = run = 0
     for d in windows:
         run = run + 1 if d >= dense else 0
@@ -140,6 +161,7 @@ def contig_report(fasta: str | Path, contigs: dict[str, list[str]], out: str | P
         if name in contigs:
             seqs[name] = seq
     positions = _marker_positions(seqs, hmms) if hmms else {}
+    median = _weighted_median(gcs)
     rows = []
     for name, seq in seqs.items():
         s = seq.upper()
@@ -152,28 +174,37 @@ def contig_report(fasta: str | Path, contigs: dict[str, list[str]], out: str | P
         spans = [(i, min(i + window, len(seq))) for i in range(0, len(seq), window)]
         wins = [sum(cov[a:b]) / (b - a) for a, b in spans]
         lens = [b - a for a, b in spans]
-        full = [d for d, n in zip(wins, lens) if n >= window // 2] or wins
+        wgc = []
+        for a, b in spans:
+            w = s[a:b]
+            n = sum(w.count(x) for x in "ACGT")
+            wgc.append((w.count("G") + w.count("C")) / n if n else median)
+        full_idx = [i for i, n in enumerate(lens) if n >= window // 2] or list(range(len(wins)))
+        full = [wins[i] for i in full_idx]
         pos = positions.get(name, [])
         mwin = sorted({((a + b) // 2 - 1) // window for _, a, b in pos}) if pos else None
-        cls, block = classify(wins, lens, window, marker_windows=mwin)
+        cls, block = classify(wins, lens, window, marker_windows=mwin, win_gc=wgc, host_gc=median)
+        di = [i for i in full_idx if wins[i] >= DENSE]
+        si = [i for i in full_idx if wins[i] < SPARSE]
         if len(wins) <= MAX_WINDOWS:
             wtxt = " ".join(f"{d:.2f}" for d in wins)
         else:
             keep = sorted({j for m in (mwin or []) for j in range(max(0, m - NEAR), min(len(wins), m + NEAR + 1))})
             wtxt = " ".join(f"{j * window // 1000}:{wins[j]:.2f}" for j in keep)
         rows.append({"contig": name, "length": len(seq), "gc": round(gc, 3),
+                     "assembly_median_gc": round(median, 3), "gc_difference": round(gc - median, 3),
                      "coding_density": round(sum(cov) / len(seq), 3) if seq else 0.0,
                      "n_genes": len(genes), "min_window": round(min(full), 2) if full else "",
-                     "n_sparse_windows": sum(d < SPARSE for d in full),
+                     "n_sparse_windows": len(si),
                      "markers": ",".join(sorted(contigs[name])) or ",".join(sorted({m for m, _, _ in pos})),
                      "class": cls,
                      "marker_positions": ",".join(f"{m}@{a}-{b}" for m, a, b in sorted(pos, key=lambda x: x[1])),
                      "marker_block_kb": block * window // 1000 if mwin else "",
+                     "dense_fraction": round(len(di) / len(full), 3) if full else "",
+                     "sparse_fraction": round(len(si) / len(full), 3) if full else "",
+                     "gc_dense": round(sum(wgc[i] for i in di) / len(di), 3) if di else "",
+                     "gc_sparse": round(sum(wgc[i] for i in si) / len(si), 3) if si else "",
                      "windows": wtxt})
-    median = _weighted_median(gcs)
-    for r in rows:
-        r["assembly_median_gc"] = round(median, 3)
-        r["gc_difference"] = round(r["gc"] - median, 3)
     with open(out, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=REPORT_COLUMNS, delimiter="\t", lineterminator="\n")
         w.writeheader()

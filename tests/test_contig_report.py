@@ -44,6 +44,17 @@ def test_classify_rules():
     assert classify([s, s, d, d, d, s, s], [5000] * 7, marker_windows=[3]) == ("possible_integrant", 3)
     assert classify([s, s, s, d, s, s, s], [5000] * 7, marker_windows=[3]) == ("host_context", 1)
     assert classify([s, s, s, s], [5000] * 4)[0] == "host_like"
+    # a bacterial chromosome with a few sparse stretches (rRNA, prophage) stays bacterial
+    win = [d] * 18 + [s, s]
+    assert classify(win, [5000] * 20, marker_windows=[5])[0] == "bacterial"
+    # ... also below 80% dense, when its sparse windows share the bacterial GC, far from the host's
+    win = [d] * 7 + [s] * 3
+    gc = [0.62] * 10
+    assert classify(win, [5000] * 10, marker_windows=[2], win_gc=gc, host_gc=0.40)[0] == "bacterial"
+    # an integrant: bacterial-GC dense block, host-GC sparse flanks
+    gc = [0.40] * 3 + [0.62] * 4 + [0.40] * 3
+    win = [s] * 3 + [d] * 4 + [s] * 3
+    assert classify(win, [5000] * 10, marker_windows=[4], win_gc=gc, host_gc=0.40)[0] == "possible_integrant"
 
 
 def test_bench_reports_marker_contig_ids(tmp_path):

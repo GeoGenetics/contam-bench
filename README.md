@@ -211,10 +211,12 @@ gate verdicts agree, markers and marker-carrying contigs found by one way only.
 other screens (e.g. FCS-GX EXCLUDE/TRIM/FIX/REVIEW). `contig-report` gives, for
 those contigs (or any listed with `--contigs`), length, GC, the assembly's
 length-weighted median GC, coding density in 5 kb windows and a class:
-`bacterial` (every full window gene-dense, >= 0.7: a free contaminant, remove),
-`possible_integrant` (the marker sits in a block of >= 3 gene-dense windows, >= 15 kb,
-on a contig that also has sparse host-like windows, < 0.5, as for Wolbachia inserted
-in Drosophila ananassae: flag, do not remove), `host_context` (the marker sits in a
+`bacterial` (>= 80% of full windows gene-dense, >= 0.7, or GC >= 0.05 from the
+host's with the sparse windows at the dense windows' GC: bacterial genomes have
+some sparse stretches such as rRNA operons and prophages; a free contaminant,
+remove), `possible_integrant` (the marker sits in a block of >= 3 gene-dense
+windows, >= 15 kb, and >= 20% of the contig is sparse windows at the host's GC,
+as for Wolbachia inserted in Drosophila ananassae: flag, do not remove), `host_context` (the marker sits in a
 short dense stretch inside a mostly host-like contig: one gene in host sequence, a
 chance hit or a single transferred gene), `host_like` or `unclear`. The marker
 positions (column `marker_positions`) come from `--hmms`; without them a mixed
@@ -222,7 +224,11 @@ contig is `unclear`. Windows shorter than half a window (contig ends) do not cou
 and for contigs over 200 windows only the windows near the markers are written
 (`start_kb:density`), so the report stays readable by csv. First run on the 529
 open genomes of the FCS-GX sample (28 Dec 2026, earlier rule): 5,969 marker
-contigs, 4,518 (76%) bacterial along their whole length.
+contigs, 4,518 (76%) bacterial along their whole length; with the marker
+neighbourhood rule 238 host_context and 447 possible_integrant, many of them whole
+bacterial chromosomes (e.g. a 3.6 Mbp contig with all 11 markers, GC +0.16) with a
+few sparse stretches, which led to the fraction and GC rule above (columns
+dense_fraction, sparse_fraction, gc_dense, gc_sparse).
 
 ```bash
 contam-filter contig-report genome.fna.gz --hmms TIGRFAMs.hmm \
